@@ -1,12 +1,71 @@
-# React + Vite
+# 🏠 Boarding House Manager
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Ứng dụng web giúp chủ nhà trọ **tự động tính tiền phòng**, lưu hóa đơn và **quản lý thu chi hàng tháng**.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## 🚀 Tính năng chính
 
-## Expanding the ESLint configuration
+- ✅ Tạo nhà trọ, nhập số lượng phòng, phí internet, phí rác, ngày tính tiền
+- ✅ Tính tiền phòng hàng tháng (tự động từ chỉ số điện/nước)
+- ✅ Lưu và quản lý hóa đơn theo tháng/năm/phòng
+- ✅ Hiển thị tổng doanh thu
+- ✅ Sắp xếp hóa đơn theo thời gian và số phòng
+- ✅ Xuất hóa đơn ra file Excel
+- 📦 Sẽ thêm: Xuất hóa đơn thành hình ảnh, chỉnh sửa thông tin
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+---
+
+## 🛠 Công nghệ sử dụng
+
+| Công nghệ            | Vai trò                          |
+|---------------------|----------------------------------|
+| **React + Vite**     | Giao diện người dùng frontend    |
+| **Bootstrap**       | Giao diện nhanh gọn, responsive  |
+| **Firebase Firestore** | Cơ sở dữ liệu lưu nhà trọ/phòng/hóa đơn |
+| **XLSX, file-saver** | Xuất danh sách hóa đơn ra file Excel |
+| **react-datepicker** | Chọn tháng/năm thuận tiện        |
+
+---
+
+## 📦 Cài đặt & chạy thử
+
+```bash
+# Clone project
+git clone https://github.com/yourname/boarding-house-manager.git
+cd boarding-house-manager
+
+# Cài đặt thư viện
+npm install
+
+# Chạy local
+npm run dev
+```
+
+---
+
+## 🔧 Cấu hình Firebase
+
+Tạo file `src/firebaseConfig.js` với nội dung:
+
+```js
+import { initializeApp } from "firebase/app";
+import { getFirestore } from "firebase/firestore";
+
+const firebaseConfig = {
+  apiKey: "...",
+  authDomain: "...",
+  projectId: "...",
+  // các thông tin khác từ Firebase Console
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+export default db;
+```
+
+---
+
+## 📌 Ghi chú thêm
+
+---
