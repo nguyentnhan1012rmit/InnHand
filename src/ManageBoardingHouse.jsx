@@ -9,7 +9,10 @@ function ManageBoardingHouse() {
 
   const [rooms, setRooms] = useState([]);
   const [selectedRoomId, setSelectedRoomId] = useState('');
-  const [roomForm, setRoomForm] = useState({ giaPhong: '', chiSoDienCu: '', chiSoNuocCu: '' });
+  const [roomForm, setRoomForm] = useState({ giaPhong: '', chiSoDienCu: '', chiSoNuocCu: '', khongInternet: false });
+
+  const [loadingHouse, setLoadingHouse] = useState(false);
+  const [loadingRoom, setLoadingRoom] = useState(false);
 
   useEffect(() => {
     const fetchHouses = async () => {
@@ -43,8 +46,15 @@ function ManageBoardingHouse() {
 
   const handleUpdateHouse = async () => {
     if (!window.confirm("Bạn có chắc muốn cập nhật thông tin nhà trọ này?")) return;
-    await updateDoc(doc(db, 'boarding_houses', selectedHouseId), houseForm);
-    alert('✅ Đã cập nhật thông tin nhà trọ');
+    try {
+      setLoadingHouse(true);
+      await updateDoc(doc(db, 'boarding_houses', selectedHouseId), houseForm);
+      alert('✅ Đã cập nhật thông tin nhà trọ');
+    } catch (err) {
+      alert('❌ Lỗi khi lưu nhà trọ');
+    } finally {
+      setLoadingHouse(false);
+    }
   };
 
   const handleSelectRoom = (roomId) => {
@@ -54,15 +64,23 @@ function ManageBoardingHouse() {
       setRoomForm({
         giaPhong: room.giaPhong || '',
         chiSoDienCu: room.chiSoDienCu || '',
-        chiSoNuocCu: room.chiSoNuocCu || ''
+        chiSoNuocCu: room.chiSoNuocCu || '',
+        khongInternet: room.khongInternet || false
       });
     }
   };
 
   const handleUpdateRoom = async () => {
     if (!window.confirm("Bạn có chắc muốn cập nhật thông tin phòng này?")) return;
-    await updateDoc(doc(db, 'rooms', selectedRoomId), roomForm);
-    alert('✅ Đã cập nhật thông tin phòng');
+    try {
+      setLoadingRoom(true);
+      await updateDoc(doc(db, 'rooms', selectedRoomId), roomForm);
+      alert('✅ Đã cập nhật thông tin phòng');
+    } catch (err) {
+      alert('❌ Lỗi khi lưu phòng');
+    } finally {
+      setLoadingRoom(false);
+    }
   };
 
   const getSortKey = (soPhong) => {
@@ -103,7 +121,9 @@ function ManageBoardingHouse() {
             <label className="form-label">Ngày chốt số (1–31)</label>
             <input className="form-control" value={houseForm.ngayTinhTien} onChange={e => setHouseForm({ ...houseForm, ngayTinhTien: e.target.value })} />
           </div>
-          <button className="btn btn-primary" onClick={handleUpdateHouse}>💾 Lưu nhà trọ</button>
+          <button className="btn btn-primary" onClick={handleUpdateHouse} disabled={loadingHouse}>
+            {loadingHouse ? "Đang lưu..." : "💾 Lưu nhà trọ"}
+          </button>
         </div>
       )}
 
@@ -143,7 +163,21 @@ function ManageBoardingHouse() {
                 <label className="form-label">Chỉ số nước cũ</label>
                 <input className="form-control" value={roomForm.chiSoNuocCu} onChange={e => setRoomForm({ ...roomForm, chiSoNuocCu: e.target.value })} />
               </div>
-              <button className="btn btn-success" onClick={handleUpdateRoom}>💾 Lưu phòng</button>
+              <div className="form-check mb-3">
+                <input
+                  type="checkbox"
+                  className="form-check-input"
+                  id="noInternet"
+                  checked={roomForm.khongInternet}
+                  onChange={() => setRoomForm({ ...roomForm, khongInternet: !roomForm.khongInternet })}
+                />
+                <label className="form-check-label" htmlFor="noInternet">
+                  Không sử dụng Internet
+                </label>
+              </div>
+              <button className="btn btn-success" onClick={handleUpdateRoom} disabled={loadingRoom}>
+                {loadingRoom ? "Đang lưu..." : "💾 Lưu phòng"}
+              </button>
             </div>
           )}
         </div>

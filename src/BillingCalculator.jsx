@@ -93,16 +93,18 @@ function BillingCalculator() {
 
     const tienDien = soDien * GIA_DIEN;
     const tienNuoc = soNuoc * GIA_NUOC;
+    const tienInternet = selectedRoom.khongInternet ? 0 : (houseData.phiInternet || 0);
+
     const tong = selectedRoom.giaPhong +
       (houseData.phiRac || 0) +
-      (houseData.phiInternet || 0) +
+      tienInternet +
       tienDien + tienNuoc +
       (hasAdjustment ? adjustmentAmount : 0);
 
     setTongTien({
       tienPhong: selectedRoom.giaPhong,
       tienRac: houseData.phiRac || 0,
-      tienInternet: houseData.phiInternet || 0,
+      tienInternet,
       tienDien,
       tienNuoc,
       adjustmentAmount: hasAdjustment ? adjustmentAmount : 0,
@@ -234,6 +236,7 @@ function BillingCalculator() {
               className="form-control"
               value={chiSoDienMoi}
               onChange={(e) => setChiSoDienMoi(e.target.value)}
+              min="0"
             />
           </div>
 
@@ -244,6 +247,7 @@ function BillingCalculator() {
               className="form-control"
               value={chiSoNuocMoi}
               onChange={(e) => setChiSoNuocMoi(e.target.value)}
+              min="0"
             />
           </div>
 

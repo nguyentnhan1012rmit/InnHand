@@ -17,7 +17,7 @@ function InvoiceManager() {
   const [filterDate, setFilterDate] = useState(new Date());
   const [selectedMonth, setSelectedMonth] = useState(filterDate.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(filterDate.getFullYear());
-const [editingBillId, setEditingBillId] = useState(null);
+  const [editingBillId, setEditingBillId] = useState(null);
 
   useEffect(() => {
     const fetchHouses = async () => {
@@ -53,11 +53,24 @@ const [editingBillId, setEditingBillId] = useState(null);
     filtered.sort((a, b) => {
       if (b.nam !== a.nam) return b.nam - a.nam;
       if (b.thang !== a.thang) return b.thang - a.thang;
-      return parseInt(a.soPhong.toString().replace(/\\D/g, "")) -
-             parseInt(b.soPhong.toString().replace(/\\D/g, ""));
+      return parseInt(a.soPhong.toString().replace(/\D/g, "")) -
+             parseInt(b.soPhong.toString().replace(/\D/g, ""));
     });
 
-    setFilteredBills(filtered);
+    // Giữ hóa đơn mới nhất cho mỗi roomId theo tháng/năm
+    const uniqueLatest = {};
+    filtered.forEach((bill) => {
+      const key = `${bill.roomId}-${bill.thang}-${bill.nam}`;
+      const current = uniqueLatest[key];
+      if (
+        !current ||
+        (bill.createdAt?.toDate?.() || 0) > (current.createdAt?.toDate?.() || 0)
+      ) {
+        uniqueLatest[key] = bill;
+      }
+    });
+
+    setFilteredBills(Object.values(uniqueLatest));
   }, [selectedHouseId, selectedMonth, selectedYear, bills]);
 
   const exportToExcel = () => {
@@ -169,53 +182,49 @@ const [editingBillId, setEditingBillId] = useState(null);
                 <th>Sửa hóa đơn</th>
               </tr>
             </thead>
-<tbody>
-  {filteredBills.map((bill) => (
-    <React.Fragment key={bill.id}>
-<tr key={bill.id}>
-  <td>{bill.thang}/{bill.nam}</td>
-  <td>{getHouseName(bill.houseId)}</td>
-  <td>{bill.soPhong}</td>
-  <td>{bill.tienPhong?.toLocaleString()}đ</td>
-  <td>{bill.tienDien?.toLocaleString()}đ</td>
-  <td>{bill.tienNuoc?.toLocaleString()}đ</td>
-  <td>{bill.tienInternet?.toLocaleString()}đ</td>
-  <td>{bill.tienRac?.toLocaleString()}đ</td>
-  <td>{bill.adjustmentAmount?.toLocaleString()}đ</td>
-  <td><strong>{bill.tongTien?.toLocaleString()}đ</strong></td>
+            <tbody>
+              {filteredBills.map((bill) => (
+                <React.Fragment key={bill.id}>
+                  <tr>
+                    <td>{bill.thang}/{bill.nam}</td>
+                    <td>{getHouseName(bill.houseId)}</td>
+                    <td>{bill.soPhong}</td>
+                    <td>{bill.tienPhong?.toLocaleString()}đ</td>
+                    <td>{bill.tienDien?.toLocaleString()}đ</td>
+                    <td>{bill.tienNuoc?.toLocaleString()}đ</td>
+                    <td>{bill.tienInternet?.toLocaleString()}đ</td>
+                    <td>{bill.tienRac?.toLocaleString()}đ</td>
+                    <td>{bill.adjustmentAmount?.toLocaleString()}đ</td>
+                    <td><strong>{bill.tongTien?.toLocaleString()}đ</strong></td>
+                    <td>
+                      <ExportInvoiceAsImage bill={bill} houseName={getHouseName(bill.houseId)} />
+                    </td>
+                    <td>
+                      <button
+                        className="btn btn-sm btn-outline-warning"
+                        onClick={() =>
+                          setEditingBillId(editingBillId === bill.id ? null : bill.id)
+                        }
+                      >
+                        🖉
+                      </button>
+                    </td>
+                  </tr>
+                  {editingBillId === bill.id && (
+                    <tr>
+                      <td colSpan="12">
+                        <EditBillForm bill={bill} onClose={() => setEditingBillId(null)} />
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              ))}
 
-  {/* Xuất ảnh */}
-  <td>
-    <ExportInvoiceAsImage bill={bill} houseName={getHouseName(bill.houseId)} />
-  </td>
-
-  {/* Sửa */}
-  <td>
-    <button
-      className="btn btn-sm btn-outline-warning"
-      onClick={() =>
-        setEditingBillId(editingBillId === bill.id ? null : bill.id)
-      }
-    >
-      🖉
-    </button>
-  </td>
-</tr>
-      {editingBillId === bill.id && (
-        <tr>
-          <td colSpan="12">
-            <EditBillForm bill={bill} onClose={() => setEditingBillId(null)} />
-          </td>
-        </tr>
-      )}
-    </React.Fragment>
-  ))}
-
-  <tr>
-    <td colSpan="11" className="text-end"><strong>Tổng doanh thu:</strong></td>
-    <td><strong>{totalRevenue.toLocaleString()}đ</strong></td>
-  </tr>
-</tbody>
+              <tr>
+                <td colSpan="11" className="text-end"><strong>Tổng doanh thu:</strong></td>
+                <td><strong>{totalRevenue.toLocaleString()}đ</strong></td>
+              </tr>
+            </tbody>
           </table>
         </div>
       ) : (

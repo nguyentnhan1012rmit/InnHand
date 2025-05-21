@@ -26,7 +26,7 @@ function CreateBoardingHouse() {
     const danhSachPhong = [];
     for (let i = 1; i <= count; i++) {
       const soPhong = i === 13 ? "12A" : i > 13 ? i : i;
-      danhSachPhong.push({ soPhong, gia: "" });
+      danhSachPhong.push({ soPhong, gia: "", khongInternet: false });
     }
     setPhongData(danhSachPhong);
   };
@@ -37,15 +37,23 @@ function CreateBoardingHouse() {
     setPhongData(newData);
   };
 
+  const handleToggleInternet = (index) => {
+    const newData = [...phongData];
+    newData[index].khongInternet = !newData[index].khongInternet;
+    setPhongData(newData);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
+      if (!window.confirm("Bạn có chắc muốn tạo nhà trọ này?")) return;
       setLoading(true);
+
       const houseRef = await addDoc(collection(db, "boarding_houses"), {
         tenNhaTro,
         phiRac: parseInt(phiRac),
         phiInternet: parseInt(phiInternet),
-        ngayTinhTien: parseInt(ngayTinhTien), // 👈 mới thêm
+        ngayTinhTien: parseInt(ngayTinhTien),
         soPhong,
         createdAt: new Date(),
       });
@@ -58,6 +66,7 @@ function CreateBoardingHouse() {
           giaPhong: parseInt(phong.gia),
           chiSoDienCu: 0,
           chiSoNuocCu: 0,
+          khongInternet: phong.khongInternet || false,
           createdAt: new Date(),
         });
       }
@@ -147,13 +156,25 @@ function CreateBoardingHouse() {
             <label>Giá thuê (VND)</label>
             <input
               type="text"
-              className="form-control"
+              className="form-control mb-2"
               value={formatCurrency(phong.gia)}
               onChange={(e) =>
                 handleChangeGiaPhong(index, unformatCurrency(e.target.value))
               }
               required
             />
+            <div className="form-check">
+              <input
+                className="form-check-input"
+                type="checkbox"
+                id={`no-internet-${index}`}
+                checked={phong.khongInternet}
+                onChange={() => handleToggleInternet(index)}
+              />
+              <label className="form-check-label" htmlFor={`no-internet-${index}`}>
+                Không sử dụng Internet
+              </label>
+            </div>
           </div>
         ))}
 
