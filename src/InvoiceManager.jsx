@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import db from "./firebaseConfig";
+import { db } from "./firebaseConfig";
 import { collection, getDocs } from "firebase/firestore";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";

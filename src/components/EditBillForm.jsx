@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
-import db from "../firebaseConfig";
+import { db } from "../firebaseConfig";
 
 function EditBillForm({ bill, onClose }) {
   const [chiSoDienMoi, setChiSoDienMoi] = useState(bill.chiSoDienMoi);
@@ -32,25 +32,25 @@ function EditBillForm({ bill, onClose }) {
       <div className="mb-2">
         <label>Chỉ số điện mới</label>
         <input type="number" className="form-control" value={chiSoDienMoi}
-               onChange={(e) => setChiSoDienMoi(e.target.value)} />
+          onChange={(e) => setChiSoDienMoi(e.target.value)} />
       </div>
 
       <div className="mb-2">
         <label>Chỉ số nước mới</label>
         <input type="number" className="form-control" value={chiSoNuocMoi}
-               onChange={(e) => setChiSoNuocMoi(e.target.value)} />
+          onChange={(e) => setChiSoNuocMoi(e.target.value)} />
       </div>
 
       <div className="mb-2">
         <label>Số tiền điều chỉnh</label>
         <input type="number" className="form-control" value={adjustmentAmount}
-               onChange={(e) => setAdjustmentAmount(e.target.value)} />
+          onChange={(e) => setAdjustmentAmount(e.target.value)} />
       </div>
 
       <div className="mb-2">
         <label>Lý do điều chỉnh</label>
         <input type="text" className="form-control" value={adjustmentNote}
-               onChange={(e) => setAdjustmentNote(e.target.value)} />
+          onChange={(e) => setAdjustmentNote(e.target.value)} />
       </div>
 
       <button className="btn btn-success me-2" onClick={handleSave}>💾 Lưu</button>

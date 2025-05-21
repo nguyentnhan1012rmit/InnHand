@@ -1,6 +1,6 @@
 // Phần import giữ nguyên
 import React, { useEffect, useState } from "react";
-import db from "./firebaseConfig";
+import { db } from "./firebaseConfig";
 import {
   collection, getDocs, query, where, addDoc, doc, updateDoc,
 } from "firebase/firestore";

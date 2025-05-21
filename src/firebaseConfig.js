@@ -1,8 +1,7 @@
-// Import các chức năng Firebase cần dùng
+// firebaseConfig.js
 import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore"; // <-- THÊM DÒNG NÀY
+import { getFirestore } from "firebase/firestore";
 
-// Cấu hình Firebase từ Firebase Console
 const firebaseConfig = {
   apiKey: "AIzaSyA-SlrDwBAK0jPlWg0jakTVwyQmYPBDI_M",
   authDomain: "nha-tro-ae3cb.firebaseapp.com",
@@ -12,11 +11,8 @@ const firebaseConfig = {
   appId: "1:696652091763:web:b2dd33b59fc9d28682f506"
 };
 
-// Khởi tạo Firebase
 const app = initializeApp(firebaseConfig);
-
-// Khởi tạo Firestore DB
 const db = getFirestore(app);
 
-// Xuất db để sử dụng ở các file khác
-export default db;
+// ✅ Sửa dòng này để dùng với: import { db } from './firebaseConfig';
+export { db };
