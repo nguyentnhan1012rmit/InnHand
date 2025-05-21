@@ -10,7 +10,7 @@ function App() {
   return (
     <Router>
       <div className="container">
-        <h1 className="mt-4 mb-4">QUẢN LÝ NHÀ TRỌ ONLINE</h1>
+        <h1 className="mt-4 mb-4">QUẢN LÝ NHÀ TRỌ</h1>
 
         {/* Tạm thời dùng nav đơn giản */}
         <nav className="mb-4">
