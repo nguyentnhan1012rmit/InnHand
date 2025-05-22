@@ -14,9 +14,9 @@ const unformatCurrency = (formatted) => {
 function CreateBoardingHouse() {
   const [tenNhaTro, setTenNhaTro] = useState("");
   const [soPhong, setSoPhong] = useState(0);
-  const [phiRac, setPhiRac] = useState(10000);
-  const [phiInternet, setPhiInternet] = useState(50000);
-  const [ngayTinhTien, setNgayTinhTien] = useState(1);
+  const [phiRac, setPhiRac] = useState("");
+  const [phiInternet, setPhiInternet] = useState("");
+  const [ngayTinhTien, setNgayTinhTien] = useState("");
   const [phongData, setPhongData] = useState([]);
   const [loading, setLoading] = useState(false);
 
