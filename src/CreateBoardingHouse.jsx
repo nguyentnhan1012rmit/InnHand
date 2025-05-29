@@ -74,9 +74,9 @@ function CreateBoardingHouse() {
       alert("✅ Đã lưu nhà trọ và các phòng vào Firebase!");
       setTenNhaTro("");
       setSoPhong(0);
-      setPhiRac(10000);
-      setPhiInternet(50000);
-      setNgayTinhTien(1);
+      setPhiRac("");
+      setPhiInternet("");
+      setNgayTinhTien("");
       setPhongData([]);
     } catch (err) {
       console.error("Lỗi khi lưu:", err);
@@ -87,99 +87,108 @@ function CreateBoardingHouse() {
   };
 
   return (
-    <div className="container mt-4">
-      <h2 className="mb-3">Tạo thông tin nhà trọ</h2>
+    <div className="max-w-2xl mx-auto p-6">
+      <h2 className="text-2xl font-semibold mb-4">Tạo thông tin nhà trọ</h2>
       <form onSubmit={handleSubmit}>
-        <div className="mb-2">
-          <label className="form-label">Tên nhà trọ</label>
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-1">Tên nhà trọ</label>
           <input
             type="text"
-            className="form-control"
             value={tenNhaTro}
             onChange={(e) => setTenNhaTro(e.target.value)}
             required
+            className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
-        <div className="mb-2">
-          <label className="form-label">Số lượng phòng</label>
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-1">Số lượng phòng</label>
           <input
             type="number"
-            className="form-control"
             value={soPhong}
             onChange={handleSoPhongChange}
             min="1"
             required
+            className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
-        <div className="mb-2">
-          <label className="form-label">Tiền rác (VNĐ)</label>
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-1">Tiền rác (VNĐ)</label>
           <input
             type="text"
-            className="form-control"
             value={formatCurrency(phiRac)}
             onChange={(e) => setPhiRac(unformatCurrency(e.target.value))}
             required
+            className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
-        <div className="mb-2">
-          <label className="form-label">Tiền Internet (VNĐ)</label>
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-1">Tiền Internet (VNĐ)</label>
           <input
             type="text"
-            className="form-control"
             value={formatCurrency(phiInternet)}
             onChange={(e) => setPhiInternet(unformatCurrency(e.target.value))}
             required
+            className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
-        <div className="mb-3">
-          <label className="form-label">Ngày tính tiền hàng tháng</label>
+        <div className="mb-6">
+          <label className="block text-sm font-medium text-gray-700 mb-1">Ngày tính tiền hàng tháng</label>
           <input
             type="number"
-            className="form-control"
             value={ngayTinhTien}
             onChange={(e) => setNgayTinhTien(e.target.value)}
             min="1"
             max="31"
             required
+            className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
-        <hr />
-        <h5>Danh sách phòng</h5>
-        {phongData.map((phong, index) => (
-          <div className="border rounded p-3 mb-3" key={index}>
-            <h6>Phòng {phong.soPhong}</h6>
-            <label>Giá thuê (VND)</label>
-            <input
-              type="text"
-              className="form-control mb-2"
-              value={formatCurrency(phong.gia)}
-              onChange={(e) =>
-                handleChangeGiaPhong(index, unformatCurrency(e.target.value))
-              }
-              required
-            />
-            <div className="form-check">
-              <input
-                className="form-check-input"
-                type="checkbox"
-                id={`no-internet-${index}`}
-                checked={phong.khongInternet}
-                onChange={() => handleToggleInternet(index)}
-              />
-              <label className="form-check-label" htmlFor={`no-internet-${index}`}>
-                Không sử dụng Internet
-              </label>
-            </div>
-          </div>
-        ))}
+        {phongData.length > 0 && (
+          <>
+            <h4 className="text-lg font-semibold mb-2">Danh sách phòng</h4>
+            {phongData.map((phong, index) => (
+              <div className="border border-gray-300 rounded p-4 mb-4" key={index}>
+                <h5 className="font-medium mb-2">Phòng {phong.soPhong}</h5>
 
-        <button className="btn btn-primary mt-3" type="submit" disabled={loading}>
-          {loading ? "Đang lưu..." : "Lưu nhà trọ"}
+                <label className="block text-sm text-gray-700 mb-1">Giá thuê (VNĐ)</label>
+                <input
+                  type="text"
+                  value={formatCurrency(phong.gia)}
+                  onChange={(e) =>
+                    handleChangeGiaPhong(index, unformatCurrency(e.target.value))
+                  }
+                  required
+                  className="w-full border border-gray-300 rounded px-3 py-2 mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id={`no-internet-${index}`}
+                    checked={phong.khongInternet}
+                    onChange={() => handleToggleInternet(index)}
+                    className="form-checkbox h-4 w-4 text-blue-600"
+                  />
+                  <label htmlFor={`no-internet-${index}`} className="text-sm text-gray-700">
+                    Không sử dụng Internet
+                  </label>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+
+        <button
+          type="submit"
+          className="mt-4 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition"
+          disabled={loading}
+        >
+          {loading ? "Đang lưu..." : "💾 Lưu nhà trọ"}
         </button>
       </form>
     </div>
