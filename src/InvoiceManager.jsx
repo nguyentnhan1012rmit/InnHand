@@ -53,8 +53,7 @@ function InvoiceManager() {
     filtered.sort((a, b) => {
       if (b.nam !== a.nam) return b.nam - a.nam;
       if (b.thang !== a.thang) return b.thang - a.thang;
-      return parseInt(a.soPhong.toString().replace(/\D/g, "")) -
-             parseInt(b.soPhong.toString().replace(/\D/g, ""));
+      return parseInt(a.soPhong.toString().replace(/\D/g, "")) - parseInt(b.soPhong.toString().replace(/\D/g, ""));
     });
 
     // Giữ hóa đơn mới nhất cho mỗi roomId theo tháng/năm
@@ -77,18 +76,25 @@ function InvoiceManager() {
     const house = houses.find((h) => h.id === selectedHouseId);
     const houseName = house ? house.tenNhaTro : "tat_ca";
 
-    const data = filteredBills.map((b) => ({
-      "Tháng": b.thang,
-      "Năm": b.nam,
-      "Phòng": b.soPhong,
-      "Tiền phòng": b.tienPhong || 0,
-      "Tiền điện": b.tienDien || 0,
-      "Tiền nước": b.tienNuoc || 0,
-      "Tiền Internet": b.tienInternet || 0,
-      "Tiền rác": b.tienRac || 0,
-      "Điều chỉnh": b.adjustmentAmount || 0,
-      "Tổng cộng": b.tongTien || 0,
-    }));
+    const data = filteredBills.map((b) => {
+      // Tính toán chi phí điện, nước
+      const houseDetails = houses.find(h => h.id === b.houseId);
+      const tienDien = houseDetails ? houseDetails.giaDien * b.chiSoDienCu : 0;
+      const tienNuoc = houseDetails ? houseDetails.giaNuoc * b.chiSoNuocCu : 0;
+
+      return {
+        "Tháng": b.thang,
+        "Năm": b.nam,
+        "Phòng": b.soPhong,
+        "Tiền phòng": b.tienPhong || 0,
+        "Tiền điện": tienDien || 0,
+        "Tiền nước": tienNuoc || 0,
+        "Tiền Internet": b.tienInternet || 0,
+        "Tiền rác": b.tienRac || 0,
+        "Điều chỉnh": b.adjustmentAmount || 0,
+        "Tổng cộng": b.tongTien || 0,
+      };
+    });
 
     const worksheet = XLSX.utils.json_to_sheet(data);
     const workbook = XLSX.utils.book_new();

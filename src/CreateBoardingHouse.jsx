@@ -16,6 +16,8 @@ function CreateBoardingHouse() {
   const [soPhong, setSoPhong] = useState(0);
   const [phiRac, setPhiRac] = useState("");
   const [phiInternet, setPhiInternet] = useState("");
+  const [giaDien, setGiaDien] = useState("");  // Thêm đơn giá điện
+  const [giaNuoc, setGiaNuoc] = useState("");  // Thêm đơn giá nước
   const [ngayTinhTien, setNgayTinhTien] = useState("");
   const [phongData, setPhongData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -51,8 +53,10 @@ function CreateBoardingHouse() {
 
       const houseRef = await addDoc(collection(db, "boarding_houses"), {
         tenNhaTro,
-        phiRac: parseInt(phiRac),
-        phiInternet: parseInt(phiInternet),
+        phiRac: parseInt(unformatCurrency(phiRac)),
+        phiInternet: parseInt(unformatCurrency(phiInternet)),
+        giaDien: parseInt(unformatCurrency(giaDien)),  // Lưu đơn giá điện
+        giaNuoc: parseInt(unformatCurrency(giaNuoc)),  // Lưu đơn giá nước
         ngayTinhTien: parseInt(ngayTinhTien),
         soPhong,
         createdAt: new Date(),
@@ -63,7 +67,7 @@ function CreateBoardingHouse() {
         await addDoc(roomsRef, {
           houseId: houseRef.id,
           soPhong: phong.soPhong,
-          giaPhong: parseInt(phong.gia),
+          giaPhong: parseInt(unformatCurrency(phong.gia)),
           chiSoDienCu: 0,
           chiSoNuocCu: 0,
           khongInternet: phong.khongInternet || false,
@@ -76,6 +80,8 @@ function CreateBoardingHouse() {
       setSoPhong(0);
       setPhiRac("");
       setPhiInternet("");
+      setGiaDien("");
+      setGiaNuoc("");
       setNgayTinhTien("");
       setPhongData([]);
     } catch (err) {
@@ -130,6 +136,29 @@ function CreateBoardingHouse() {
             type="text"
             value={formatCurrency(phiInternet)}
             onChange={(e) => setPhiInternet(unformatCurrency(e.target.value))}
+            required
+            className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        {/* Thêm các trường cho đơn giá điện, nước */}
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-1">Đơn giá điện (VNĐ/kWh)</label>
+          <input
+            type="text"
+            value={formatCurrency(giaDien)}
+            onChange={(e) => setGiaDien(unformatCurrency(e.target.value))}
+            required
+            className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-1">Đơn giá nước (VNĐ/m³)</label>
+          <input
+            type="text"
+            value={formatCurrency(giaNuoc)}
+            onChange={(e) => setGiaNuoc(unformatCurrency(e.target.value))}
             required
             className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />

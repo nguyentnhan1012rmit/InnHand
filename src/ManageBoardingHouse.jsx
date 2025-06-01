@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { db } from './firebaseConfig';
-import { collection, getDocs, doc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, doc, updateDoc, writeBatch, query, where } from 'firebase/firestore';  // Import đúng query và where
 
 function ManageBoardingHouse() {
   const [houses, setHouses] = useState([]);
   const [selectedHouseId, setSelectedHouseId] = useState('');
-  const [houseForm, setHouseForm] = useState({ tenNhaTro: '', phiRac: '', phiInternet: '', ngayTinhTien: '' });
+  const [houseForm, setHouseForm] = useState({ tenNhaTro: '', phiRac: '', phiInternet: '', giaDien: '', giaNuoc: '', ngayTinhTien: '' });
 
   const [rooms, setRooms] = useState([]);
-  const [selectedRoomId, setSelectedRoomId] = useState('');
+  const [selectedRoomId, setSelectedRoomId] = useState('');  // Đảm bảo selectedRoomId có giá trị ban đầu
   const [roomForm, setRoomForm] = useState({ giaPhong: '', chiSoDienCu: '', chiSoNuocCu: '', khongInternet: false });
 
   const [loadingHouse, setLoadingHouse] = useState(false);
@@ -31,18 +31,34 @@ function ManageBoardingHouse() {
         tenNhaTro: house.tenNhaTro || '',
         phiRac: house.phiRac || '',
         phiInternet: house.phiInternet || '',
+        giaDien: house.giaDien || '',
+        giaNuoc: house.giaNuoc || '',
         ngayTinhTien: house.ngayTinhTien || ''
       });
     }
 
     const fetchRooms = async () => {
-      const q = query(collection(db, 'rooms'), where('houseId', '==', selectedHouseId));
+      const q = query(collection(db, 'rooms'), where('houseId', '==', selectedHouseId));  // Query rooms by houseId
       const snapshot = await getDocs(q);
       const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setRooms(data);
     };
     fetchRooms();
   }, [selectedHouseId]);
+
+  // Hàm xử lý khi người dùng chọn phòng
+  const handleSelectRoom = (roomId) => {
+    setSelectedRoomId(roomId);
+    const room = rooms.find(r => r.id === roomId);
+    if (room) {
+      setRoomForm({
+        giaPhong: room.giaPhong || '',
+        chiSoDienCu: room.chiSoDienCu || '',
+        chiSoNuocCu: room.chiSoNuocCu || '',
+        khongInternet: room.khongInternet || false
+      });
+    }
+  };
 
   const handleUpdateHouse = async () => {
     if (!window.confirm("Bạn có chắc muốn cập nhật thông tin nhà trọ này?")) return;
@@ -54,6 +70,19 @@ function ManageBoardingHouse() {
       alert('❌ Lỗi khi lưu nhà trọ');
     } finally {
       setLoadingHouse(false);
+    }
+  };
+
+  const handleUpdateRoom = async () => {
+    if (!window.confirm("Bạn có chắc muốn cập nhật thông tin phòng này?")) return;
+    try {
+      setLoadingRoom(true);
+      await updateDoc(doc(db, 'rooms', selectedRoomId), roomForm);
+      alert('✅ Đã cập nhật thông tin phòng');
+    } catch (err) {
+      alert('❌ Lỗi khi lưu phòng');
+    } finally {
+      setLoadingRoom(false);
     }
   };
 
@@ -131,6 +160,14 @@ function ManageBoardingHouse() {
           <div className="mb-2">
             <label className="form-label">Tiền Internet</label>
             <input className="form-control" value={formatCurrency(houseForm.phiInternet)} onChange={e => setHouseForm({ ...houseForm, phiInternet: unformatCurrency(e.target.value) })} />
+          </div>
+          <div className="mb-2">
+            <label className="form-label">Đơn giá điện (VNĐ/kWh)</label>
+            <input className="form-control" value={formatCurrency(houseForm.giaDien)} onChange={e => setHouseForm({ ...houseForm, giaDien: unformatCurrency(e.target.value) })} />
+          </div>
+          <div className="mb-2">
+            <label className="form-label">Đơn giá nước (VNĐ/m³)</label>
+            <input className="form-control" value={formatCurrency(houseForm.giaNuoc)} onChange={e => setHouseForm({ ...houseForm, giaNuoc: unformatCurrency(e.target.value) })} />
           </div>
           <div className="mb-2">
             <label className="form-label">Ngày chốt số (1–31)</label>
