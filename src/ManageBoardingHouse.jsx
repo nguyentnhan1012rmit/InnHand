@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { db } from './firebaseConfig';
-import { collection, getDocs, doc, updateDoc, query, where } from 'firebase/firestore';
+import { collection, getDocs, doc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
 
 function ManageBoardingHouse() {
   const [houses, setHouses] = useState([]);
@@ -17,7 +17,7 @@ function ManageBoardingHouse() {
   useEffect(() => {
     const fetchHouses = async () => {
       const snapshot = await getDocs(collection(db, 'boarding_houses'));
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
       setHouses(data);
     };
     fetchHouses();
@@ -57,29 +57,44 @@ function ManageBoardingHouse() {
     }
   };
 
-  const handleSelectRoom = (roomId) => {
-    setSelectedRoomId(roomId);
-    const room = rooms.find(r => r.id === roomId);
-    if (room) {
-      setRoomForm({
-        giaPhong: room.giaPhong || '',
-        chiSoDienCu: room.chiSoDienCu || '',
-        chiSoNuocCu: room.chiSoNuocCu || '',
-        khongInternet: room.khongInternet || false
-      });
-    }
-  };
-
-  const handleUpdateRoom = async () => {
-    if (!window.confirm("Bạn có chắc muốn cập nhật thông tin phòng này?")) return;
+  const handleDeleteHouse = async () => {
+    if (!window.confirm("Bạn có chắc muốn xóa nhà trọ này và tất cả các phòng, hóa đơn liên quan?")) return;
     try {
-      setLoadingRoom(true);
-      await updateDoc(doc(db, 'rooms', selectedRoomId), roomForm);
-      alert('✅ Đã cập nhật thông tin phòng');
+      setLoadingHouse(true);
+
+      // Tạo batch để thực hiện các thao tác xóa
+      const batch = writeBatch(db);
+
+      // Xóa tất cả các phòng của nhà trọ
+      const qRooms = query(collection(db, 'rooms'), where('houseId', '==', selectedHouseId));
+      const roomSnapshot = await getDocs(qRooms);
+      roomSnapshot.forEach(doc => {
+        batch.delete(doc.ref); // Xóa từng phòng
+      });
+
+      // Xóa tất cả các hóa đơn của nhà trọ
+      const qBills = query(collection(db, 'bills'), where('houseId', '==', selectedHouseId));
+      const billSnapshot = await getDocs(qBills);
+      billSnapshot.forEach(doc => {
+        batch.delete(doc.ref); // Xóa từng hóa đơn
+      });
+
+      // Xóa nhà trọ
+      batch.delete(doc(db, 'boarding_houses', selectedHouseId));
+
+      // Thực hiện batch xóa
+      await batch.commit();
+
+      // Cập nhật lại danh sách nhà trọ và phòng
+      setHouses(houses.filter(h => h.id !== selectedHouseId));
+      setSelectedHouseId('');
+      setRooms([]);
+
+      alert('✅ Nhà trọ và tất cả các phòng, hóa đơn đã được xóa');
     } catch (err) {
-      alert('❌ Lỗi khi lưu phòng');
+      alert('❌ Lỗi khi xóa nhà trọ');
     } finally {
-      setLoadingRoom(false);
+      setLoadingHouse(false);
     }
   };
 
@@ -123,6 +138,9 @@ function ManageBoardingHouse() {
           </div>
           <button className="btn btn-primary" onClick={handleUpdateHouse} disabled={loadingHouse}>
             {loadingHouse ? "Đang lưu..." : "💾 Lưu nhà trọ"}
+          </button>
+          <button className="btn btn-danger ml-2" onClick={handleDeleteHouse} disabled={loadingHouse}>
+            {loadingHouse ? "Đang xóa..." : "🗑️ Xóa nhà trọ"}
           </button>
         </div>
       )}
