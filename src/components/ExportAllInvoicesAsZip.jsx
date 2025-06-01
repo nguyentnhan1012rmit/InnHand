@@ -15,7 +15,7 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam }) {
       const node = document.getElementById(`invoice-hidden-${i}`);
       if (!node) continue;
 
-      const promise = html2canvas(node, { scale: 2 }).then((canvas) => {
+      const promise = html2canvas(node, { scale: 2, useCORS: true }).then((canvas) => {
         return new Promise((resolve) => {
           canvas.toBlob((blob) => {
             const filename = `${houseName}_Phong${bills[i].soPhong}.png`.replace(/\s+/g, "_");
@@ -28,6 +28,7 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam }) {
       canvasPromises.push(promise);
     }
 
+    // Chờ tất cả các hóa đơn được chụp ảnh và nén vào ZIP
     await Promise.all(canvasPromises);
     const content = await zip.generateAsync({ type: "blob" });
     saveAs(content, `HoaDon_${houseName}_${thang}_${nam}.zip`.replace(/\s+/g, "_"));

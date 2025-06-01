@@ -1,14 +1,16 @@
-// Phần import giữ nguyên
 import React, { useEffect, useState } from "react";
 import { db } from "./firebaseConfig";
 import {
-  collection, getDocs, query, where, addDoc, doc, updateDoc,
+  collection,
+  getDocs,
+  query,
+  where,
+  addDoc,
+  doc,
+  updateDoc,
 } from "firebase/firestore";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
-
-const GIA_DIEN = 3500;
-const GIA_NUOC = 20000;
 
 function BillingCalculator() {
   const [houses, setHouses] = useState([]);
@@ -30,7 +32,6 @@ function BillingCalculator() {
   const thang = selectedDate.getMonth() + 1;
   const nam = selectedDate.getFullYear();
 
-  // Định dạng lại sau khi người dùng rời ô input
   const formatCurrency = (val) => {
     if (val === "" || isNaN(val)) return "";
     return Number(val).toLocaleString("en-US");
@@ -63,7 +64,7 @@ function BillingCalculator() {
       setRooms(data);
     };
     fetchRooms();
-  }, [selectedHouseId]);
+  }, [selectedHouseId, houses]);
 
   const tinhTien = () => {
     if (!selectedRoom || !houseData) return;
@@ -91,25 +92,27 @@ function BillingCalculator() {
       return;
     }
 
-    const tienDien = soDien * GIA_DIEN;
-    const tienNuoc = soNuoc * GIA_NUOC;
-    const tienInternet = selectedRoom.khongInternet ? 0 : (houseData.phiInternet || 0);
+    const giaDien = Number(houseData.giaDien || 3500);
+    const giaNuoc = Number(houseData.giaNuoc || 20000);
+    const tienDien = soDien * giaDien;
+    const tienNuoc = soNuoc * giaNuoc;
+    const tienInternet = selectedRoom.khongInternet ? 0 : Number(houseData.phiInternet || 0);
+    const giaPhong = Number(selectedRoom.giaPhong || 0);
+    const phiRac = Number(houseData.phiRac || 0);
+    const adjustment = hasAdjustment ? Number(adjustmentAmount) : 0;
 
-    const tong = selectedRoom.giaPhong +
-      (houseData.phiRac || 0) +
-      tienInternet +
-      tienDien + tienNuoc +
-      (hasAdjustment ? adjustmentAmount : 0);
+    const tong =
+      giaPhong + phiRac + tienInternet + tienDien + tienNuoc + adjustment;
 
     setTongTien({
-      tienPhong: selectedRoom.giaPhong,
-      tienRac: houseData.phiRac || 0,
+      tienPhong: giaPhong,
+      tienRac: phiRac,
       tienInternet,
       tienDien,
       tienNuoc,
-      adjustmentAmount: hasAdjustment ? adjustmentAmount : 0,
+      adjustmentAmount: adjustment,
       adjustmentNote: hasAdjustment ? adjustmentNote : "",
-      tong
+      tong,
     });
   };
 

@@ -19,12 +19,19 @@ function InvoiceImagePreview({ bill, houseName }) {
     chiSoNuocMoi,
   } = bill;
 
-  const format = (v) => Number(v || 0).toLocaleString("vi-VN") + " đ";
+  // Lấy đơn giá điện và nước từ houseName
+  const giaDien = houseName ? houseName.giaDien : 0;
+  const giaNuoc = houseName ? houseName.giaNuoc : 0;
+
+  const format = (v) => {
+    // Định dạng lại với dấu phẩy
+    return Number(v || 0).toLocaleString("vi-VN") + " đ";
+  };
 
   return (
     <div id="hoa-don-preview">
       <h3 className="text-center">PHIẾU TÍNH TIỀN {thang}/{nam}</h3>
-      <p><strong>Nhà trọ:</strong> {houseName}</p>
+      <p><strong>Nhà trọ:</strong> {houseName?.tenNhaTro}</p>
       <p><strong>Phòng số:</strong> {soPhong}</p>
 
       <table>
@@ -34,14 +41,14 @@ function InvoiceImagePreview({ bill, houseName }) {
           <tr><td>3. Internet</td><td>{format(tienInternet)}</td></tr>
 
           <tr>
-            <td>4. Điện (3.500đ/kWh)</td>
+            <td>4. Điện ({giaDien}đ/kWh)</td>
             <td>
               ({chiSoDienMoi} - {chiSoDienCu}) = {chiSoDienMoi - chiSoDienCu} kWh → {format(tienDien)}
             </td>
           </tr>
 
           <tr>
-            <td>5. Nước (20.000đ/m³)</td>
+            <td>5. Nước ({giaNuoc}đ/m³)</td>
             <td>
               ({chiSoNuocMoi} - {chiSoNuocCu}) = {chiSoNuocMoi - chiSoNuocCu} m³ → {format(tienNuoc)}
             </td>

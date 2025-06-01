@@ -72,12 +72,18 @@ function InvoiceManager() {
     setFilteredBills(Object.values(uniqueLatest));
   }, [selectedHouseId, selectedMonth, selectedYear, bills]);
 
+  // Lấy đầy đủ thông tin của nhà trọ
+  const getHouseDetails = (houseId) => {
+    const house = houses.find((h) => h.id === houseId);
+    return house ? house : {};  // Trả về đối tượng nhà trọ đầy đủ, bao gồm giaDien, giaNuoc
+  };
+
   const exportToExcel = () => {
     const house = houses.find((h) => h.id === selectedHouseId);
     const houseName = house ? house.tenNhaTro : "tat_ca";
 
     const data = filteredBills.map((b) => {
-      // Tính toán chi phí điện, nước
+      // Lấy thông tin giá điện và nước từ houseDetails
       const houseDetails = houses.find(h => h.id === b.houseId);
       const tienDien = houseDetails ? houseDetails.giaDien * b.chiSoDienCu : 0;
       const tienNuoc = houseDetails ? houseDetails.giaNuoc * b.chiSoNuocCu : 0;
@@ -203,7 +209,7 @@ function InvoiceManager() {
                     <td>{bill.adjustmentAmount?.toLocaleString()}đ</td>
                     <td><strong>{bill.tongTien?.toLocaleString()}đ</strong></td>
                     <td>
-                      <ExportInvoiceAsImage bill={bill} houseName={getHouseName(bill.houseId)} />
+                      <ExportInvoiceAsImage bill={bill} houseDetails={getHouseDetails(bill.houseId)} />
                     </td>
                     <td>
                       <button
