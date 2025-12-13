@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { db } from './firebaseConfig';
+import { db } from '../firebaseConfig';
 import { collection, getDocs, doc, updateDoc, writeBatch, query, where } from 'firebase/firestore';  // Import đúng query và where
 
 function ManageBoardingHouse() {

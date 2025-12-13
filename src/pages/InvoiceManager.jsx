@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { db } from "./firebaseConfig";
+import { db } from "../firebaseConfig";
 import { collection, getDocs } from "firebase/firestore";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
-import ExportInvoiceAsImage from "./components/ExportInvoiceAsImage";
-import ExportAllInvoicesAsZip from "./components/ExportAllInvoicesAsZip";
-import EditBillForm from "./components/EditBillForm";
+import ExportInvoiceAsImage from "../components/ExportInvoiceAsImage";
+import ExportAllInvoicesAsZip from "../components/ExportAllInvoicesAsZip";
+import EditBillForm from "../components/EditBillForm";
 
 function InvoiceManager() {
   const [bills, setBills] = useState([]);
