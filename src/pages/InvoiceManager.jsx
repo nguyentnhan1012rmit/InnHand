@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { db } from "../firebaseConfig";
 import { collection, getDocs } from "firebase/firestore";
 import DatePicker from "react-datepicker";
@@ -7,7 +7,7 @@ import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import { formatCurrency } from "../utils/formatters";
 
-// Import components - Đã bỏ EditBillForm
+// Import components
 import ExportInvoiceAsImage from "../components/ExportInvoiceAsImage";
 import ExportAllInvoicesAsZip from "../components/ExportAllInvoicesAsZip";
 
@@ -20,7 +20,8 @@ function InvoiceManager() {
   const [selectedMonth, setSelectedMonth] = useState(filterDate.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(filterDate.getFullYear());
   
-  // Đã xóa state editingBillId
+  // State quản lý sắp xếp: mặc định sắp theo thời gian giảm dần (mới nhất lên đầu)
+  const [sortConfig, setSortConfig] = useState({ key: 'time', direction: 'desc' });
 
   useEffect(() => {
     const fetchHouses = async () => {
@@ -53,12 +54,7 @@ function InvoiceManager() {
       filtered = filtered.filter((b) => b.nam === parseInt(selectedYear));
     }
 
-    filtered.sort((a, b) => {
-      if (b.nam !== a.nam) return b.nam - a.nam;
-      if (b.thang !== a.thang) return b.thang - a.thang;
-      return parseInt(a.soPhong.toString().replace(/\D/g, "")) - parseInt(b.soPhong.toString().replace(/\D/g, ""));
-    });
-
+    // Giữ hóa đơn mới nhất cho mỗi roomId
     const uniqueLatest = {};
     filtered.forEach((bill) => {
       const key = `${bill.roomId}-${bill.thang}-${bill.nam}`;
@@ -74,16 +70,96 @@ function InvoiceManager() {
     setFilteredBills(Object.values(uniqueLatest));
   }, [selectedHouseId, selectedMonth, selectedYear, bills]);
 
+  // --- LOGIC SẮP XẾP ---
+  const requestSort = (key) => {
+    let direction = 'asc';
+    if (sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const sortedBills = useMemo(() => {
+    let sortableItems = [...filteredBills];
+    if (sortConfig.key !== null) {
+      sortableItems.sort((a, b) => {
+        let aValue, bValue;
+
+        // Xử lý các kiểu dữ liệu đặc biệt
+        switch (sortConfig.key) {
+          case 'time': // Sắp xếp theo Năm -> Tháng
+            aValue = a.nam * 100 + a.thang;
+            bValue = b.nam * 100 + b.thang;
+            break;
+          case 'house': // Sắp xếp tên nhà trọ (A-Z)
+            aValue = (houses.find(h => h.id === a.houseId)?.tenNhaTro || "").toLowerCase();
+            bValue = (houses.find(h => h.id === b.houseId)?.tenNhaTro || "").toLowerCase();
+            break;
+          case 'room': // Sắp xếp số phòng (1, 2, 10 thay vì 1, 10, 2)
+            const getNum = (str) => parseInt(str.toString().replace(/\D/g, '')) || 0;
+            aValue = getNum(a.soPhong);
+            bValue = getNum(b.soPhong);
+            break;
+          default: // Các trường số tiền (tienPhong, tienDien, tongTien...)
+            aValue = a[sortConfig.key] || 0;
+            bValue = b[sortConfig.key] || 0;
+        }
+
+        if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [filteredBills, sortConfig, houses]);
+
+  // Component hiển thị icon mũi tên
+// Component hiển thị icon mũi tên SVG xịn xò
+  const SortIcon = ({ column }) => {
+    // Trường hợp chưa sort cột này (hiện mũi tên 2 chiều mờ)
+    if (sortConfig.key !== column) {
+      return (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 text-gray-300 ml-1 inline-block">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 15 12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" />
+        </svg>
+      );
+    }
+
+    // Trường hợp đang sort tăng dần (Mũi tên lên đậm)
+    if (sortConfig.direction === 'asc') {
+      return (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-blue-600 ml-1 inline-block">
+          <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5" />
+        </svg>
+      );
+    }
+
+    // Trường hợp đang sort giảm dần (Mũi tên xuống đậm)
+    return (
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-blue-600 ml-1 inline-block">
+        <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+      </svg>
+    );
+  };
+
+  // --- KẾT THÚC LOGIC SẮP XẾP ---
+
   const getHouseDetails = (houseId) => {
     const house = houses.find((h) => h.id === houseId);
     return house ? house : {};
+  };
+
+  const getHouseName = (houseId) => {
+    const house = houses.find((h) => h.id === houseId);
+    return house ? house.tenNhaTro : "";
   };
 
   const exportToExcel = () => {
     const house = houses.find((h) => h.id === selectedHouseId);
     const houseName = house ? house.tenNhaTro : "tat_ca";
 
-    const data = filteredBills.map((b) => {
+    // Xuất dữ liệu ĐÃ ĐƯỢC SẮP XẾP (sortedBills) thay vì filteredBills
+    const data = sortedBills.map((b) => {
       const houseDetails = houses.find(h => h.id === b.houseId);
       const tienDien = houseDetails ? houseDetails.giaDien * b.chiSoDienCu : 0;
       const tienNuoc = houseDetails ? houseDetails.giaNuoc * b.chiSoNuocCu : 0;
@@ -110,16 +186,14 @@ function InvoiceManager() {
     saveAs(blob, `hoa_don_${houseName}_${selectedMonth}_${selectedYear}.xlsx`);
   };
 
-  const getHouseName = (houseId) => {
-    const house = houses.find((h) => h.id === houseId);
-    return house ? house.tenNhaTro : "";
-  };
-
-  const totalRevenue = filteredBills.reduce((sum, b) => sum + (b.tongTien || 0), 0);
+  const totalRevenue = sortedBills.reduce((sum, b) => sum + (b.tongTien || 0), 0);
 
   const inputClass = "w-full border border-gray-300 rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition";
   const labelClass = "block text-sm font-medium text-gray-700 mb-1";
-  const thClass = "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider bg-gray-50 border-b";
+  
+  // Style cho Header có thể sort được
+  const thSortable = "px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider bg-gray-100 border-b cursor-pointer hover:bg-gray-200 transition select-none";
+  const thClass = "px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider bg-gray-100 border-b";
   const tdClass = "px-4 py-3 whitespace-nowrap text-sm text-gray-700 border-b";
 
   return (
@@ -165,13 +239,13 @@ function InvoiceManager() {
             <button
               className="w-full bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded transition flex items-center justify-center gap-2"
               onClick={exportToExcel}
-              disabled={filteredBills.length === 0}
+              disabled={sortedBills.length === 0}
             >
               📊 Xuất Excel
             </button>
 
             <ExportAllInvoicesAsZip
-              bills={filteredBills}
+              bills={sortedBills}
               houseName={getHouseName(selectedHouseId) || "All"}
               thang={selectedMonth}
               nam={selectedYear}
@@ -180,25 +254,41 @@ function InvoiceManager() {
         </div>
       </div>
 
-      {filteredBills.length > 0 ? (
+      {sortedBills.length > 0 ? (
         <div className="bg-white shadow-md rounded-lg overflow-hidden border border-gray-200">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead>
                 <tr>
-                  <th className={thClass}>Tháng</th>
-                  <th className={thClass}>Nhà trọ</th>
-                  <th className={thClass}>Phòng</th>
-                  <th className={thClass}>Tiền phòng</th>
-                  <th className={thClass}>Điện</th>
-                  <th className={thClass}>Nước</th>
-                  <th className={thClass}>Internet</th>
-                  <th className={thClass}>Tổng cộng</th>
+                  <th className={thSortable} onClick={() => requestSort('time')}>
+                    Tháng <SortIcon column="time" />
+                  </th>
+                  <th className={thSortable} onClick={() => requestSort('house')}>
+                    Nhà trọ <SortIcon column="house" />
+                  </th>
+                  <th className={thSortable} onClick={() => requestSort('room')}>
+                    Phòng <SortIcon column="room" />
+                  </th>
+                  <th className={thSortable} onClick={() => requestSort('tienPhong')}>
+                    Tiền phòng <SortIcon column="tienPhong" />
+                  </th>
+                  <th className={thSortable} onClick={() => requestSort('tienDien')}>
+                    Điện <SortIcon column="tienDien" />
+                  </th>
+                  <th className={thSortable} onClick={() => requestSort('tienNuoc')}>
+                    Nước <SortIcon column="tienNuoc" />
+                  </th>
+                  <th className={thSortable} onClick={() => requestSort('tienInternet')}>
+                    Internet <SortIcon column="tienInternet" />
+                  </th>
+                  <th className={thSortable} onClick={() => requestSort('tongTien')}>
+                    Tổng cộng <SortIcon column="tongTien" />
+                  </th>
                   <th className={thClass}>Thao tác</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredBills.map((bill) => (
+                {sortedBills.map((bill) => (
                   <tr key={bill.id} className="hover:bg-gray-50 transition">
                     <td className={tdClass}>{bill.thang}/{bill.nam}</td>
                     <td className={tdClass}>{getHouseName(bill.houseId)}</td>
@@ -213,7 +303,6 @@ function InvoiceManager() {
                     <td className={tdClass}>
                       <div className="flex gap-2">
                         <ExportInvoiceAsImage bill={bill} houseDetails={getHouseDetails(bill.houseId)} />
-                        {/* Nút sửa đã được gỡ bỏ tại đây */}
                       </div>
                     </td>
                   </tr>
