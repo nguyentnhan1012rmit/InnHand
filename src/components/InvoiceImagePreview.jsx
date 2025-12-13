@@ -38,11 +38,11 @@ function InvoiceImagePreview({ bill, houseName }) {
 
       <div className="mb-4 text-sm border-b border-gray-200 pb-4">
         <div className="flex justify-between mb-1">
-          <span className="font-semibold">🏠 Nhà trọ:</span>
+          <span className="font-semibold">Nhà trọ:</span>
           <span>{tenNha}</span>
         </div>
         <div className="flex justify-between">
-          <span className="font-semibold">🔑 Phòng số:</span>
+          <span className="font-semibold">Phòng số:</span>
           <span className="font-bold text-lg">{soPhong}</span>
         </div>
       </div>
@@ -66,7 +66,7 @@ function InvoiceImagePreview({ bill, houseName }) {
             <td className="py-2 align-top">
               <div className="font-medium">4. Điện ({giaDien?.toLocaleString()}đ)</div>
               <div className="text-xs text-gray-500 pl-2">
-                Mới: {chiSoDienMoi} - Cũ: {chiSoDienCu}<br/>
+                Mới: {chiSoDienMoi} - Cũ: {chiSoDienCu}<br />
                 Dùng: {chiSoDienMoi - chiSoDienCu} kWh
               </div>
             </td>
@@ -77,7 +77,7 @@ function InvoiceImagePreview({ bill, houseName }) {
             <td className="py-2 align-top">
               <div className="font-medium">5. Nước ({giaNuoc?.toLocaleString()}đ)</div>
               <div className="text-xs text-gray-500 pl-2">
-                Mới: {chiSoNuocMoi} - Cũ: {chiSoNuocCu}<br/>
+                Mới: {chiSoNuocMoi} - Cũ: {chiSoNuocCu}<br />
                 Dùng: {chiSoNuocMoi - chiSoNuocCu} m³
               </div>
             </td>
@@ -99,8 +99,6 @@ function InvoiceImagePreview({ bill, houseName }) {
           <span className="text-xl font-bold text-red-600">{format(tongTien)}</span>
         </div>
       </div>
-      
-      <p className="text-center text-xs text-gray-400 mt-6 italic">Cảm ơn quý khách!</p>
     </div>
   );
 }
