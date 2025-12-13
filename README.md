@@ -58,6 +58,7 @@ npm install
 ```
 
 ### 3. Cấu hình môi trường (Firebase)
+Tạo file `.env.local` trong thư mục chính
 ```
 VITE_FIREBASE_API_KEY=your_api_key
 VITE_FIREBASE_AUTH_DOMAIN=your_project_id.firebaseapp.com
