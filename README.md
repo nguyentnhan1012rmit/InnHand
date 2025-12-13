@@ -94,7 +94,7 @@ src/
 ---
 ## 📌 Ghi chú
 
-### Firebase API Key
+### Firebase Config
 ```
 VITE_FIREBASE_API_KEY=AIzaSyA-SlrDwBAK0jPlWg0jakTVwyQmYPBDI_M
 VITE_FIREBASE_AUTH_DOMAIN=nha-tro-ae3cb.firebaseapp.com
