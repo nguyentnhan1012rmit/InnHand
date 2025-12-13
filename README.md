@@ -76,6 +76,7 @@ Truy cập http://localhost:5173
 ---
 
 ## 📂 Cấu trúc thư mục chính
+
 ```
 src/
 ├── assets/             # Logo và tài nguyên tĩnh
@@ -88,4 +89,17 @@ src/
 ├── utils/              # Các hàm tiện ích (Format tiền tệ)
 ├── App.jsx             # Cấu hình Router và Menu
 └── firebaseConfig.js   # Kết nối Firebase (đọc từ .env)
+```
+
+---
+## 📌 Ghi chú
+
+### Firebase API Key
+```
+VITE_FIREBASE_API_KEY=AIzaSyA-SlrDwBAK0jPlWg0jakTVwyQmYPBDI_M
+VITE_FIREBASE_AUTH_DOMAIN=nha-tro-ae3cb.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=nha-tro-ae3cb
+VITE_FIREBASE_STORAGE_BUCKET=nha-tro-ae3cb.firebasestorage.app
+VITE_FIREBASE_MESSAGING_SENDER_ID=696652091763
+VITE_FIREBASE_APP_ID=1:696652091763:web:b2dd33b59fc9d28682f506
 ```
