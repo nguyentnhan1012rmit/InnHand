@@ -7,25 +7,25 @@
 ## 🚀 Tính năng chính
 
 ### 1. Quản lý Nhà trọ & Phòng
-- ✅ **Tạo mới:** Thiết lập tên nhà trọ, số lượng phòng, đơn giá (điện, nước, rác, internet).
-- ✅ **Chỉnh sửa:** Cập nhật đơn giá dịch vụ, sửa giá thuê từng phòng, cập nhật chỉ số điện/nước cũ nếu nhập sai.
-- ✅ **Xóa:** Xóa nhà trọ (kèm cảnh báo xóa toàn bộ dữ liệu phòng và hóa đơn liên quan).
-- ✅ **Cấu hình phòng:** Tùy chọn phòng có sử dụng Internet hay không.
+- **Tạo mới:** Thiết lập tên nhà trọ, số lượng phòng, đơn giá (điện, nước, rác, internet).
+- **Chỉnh sửa:** Cập nhật đơn giá dịch vụ, sửa giá thuê từng phòng, cập nhật chỉ số điện/nước cũ nếu nhập sai.
+- **Xóa:** Xóa nhà trọ (kèm cảnh báo xóa toàn bộ dữ liệu phòng và hóa đơn liên quan).
+- **Cấu hình phòng:** Tùy chọn phòng có sử dụng Internet hay không.
 
 ### 2. Tính Tiền & Hóa Đơn
-- ✅ **Tính toán tự động:** Nhập chỉ số mới -> Tự động tính tiền dựa trên đơn giá và chỉ số cũ.
-- ✅ **Cập nhật thông minh:** Tự động lưu chỉ số mới làm chỉ số cũ cho tháng sau.
-- ✅ **Điều chỉnh (Adjustment):** Thêm mục giảm giá hoặc phụ thu (phạt, đóng thêm...) vào hóa đơn.
-- ✅ **Lưu trữ:** Lưu lịch sử hóa đơn lên Cloud (Firebase).
+- **Tính toán tự động:** Nhập chỉ số mới -> Tự động tính tiền dựa trên đơn giá và chỉ số cũ.
+- **Cập nhật thông minh:** Tự động lưu chỉ số mới làm chỉ số cũ cho tháng sau.
+- **Điều chỉnh (Adjustment):** Thêm mục giảm giá hoặc phụ thu (phạt, đóng thêm...) vào hóa đơn.
+- **Lưu trữ:** Lưu lịch sử hóa đơn lên Cloud (Firebase).
 
 ### 3. Quản lý & Xuất Báo Cáo
-- ✅ **Bộ lọc:** Xem hóa đơn theo Nhà trọ, Tháng, Năm.
-- ✅ **Sắp xếp:** Sắp xếp danh sách theo Tên nhà, Số phòng, hoặc Thời gian.
-- ✅ **Thống kê:** Hiển thị tổng doanh thu theo điều kiện lọc.
-- ✅ **Xuất Excel:** Tải danh sách hóa đơn ra file `.xlsx` để lưu trữ.
-- ✅ **Xuất Ảnh hóa đơn:**
+- **Bộ lọc:** Xem hóa đơn theo Nhà trọ, Tháng, Năm.
+- **Sắp xếp:** Sắp xếp danh sách theo Tên nhà, Số phòng, hoặc Thời gian.
+- **Thống kê:** Hiển thị tổng doanh thu theo điều kiện lọc.
+- **Xuất Excel:** Tải danh sách hóa đơn ra file `.xlsx` để lưu trữ.
+- **Xuất Ảnh hóa đơn:**
   - Tải ảnh từng hóa đơn (`.png`) để gửi Zalo/Messenger cho khách.
-  - **MỚI:** Tải toàn bộ hóa đơn của tháng dưới dạng file nén (`.zip`).
+  - Tải toàn bộ hóa đơn của tháng dưới dạng file nén (`.zip`).
 
 ---
 
@@ -94,6 +94,13 @@ src/
 
 ---
 ## 📌 Ghi chú
+
+### Lưu ý cho Windows
+Nếu gặp lỗi `running scripts is disabled` khi chạy lệnh `npm`, hãy mở PowerShell và nhập lệnh sau để cấp quyền:
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+Nếu máy hỏi xác nhận, gõ **Y** hoặc **A** rồi nhấn Enter.
 
 ### Firebase Config
 ```
