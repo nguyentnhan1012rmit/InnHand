@@ -33,7 +33,7 @@ function ExportInvoiceAsImage({ bill, houseDetails }) {
         className="text-xs bg-indigo-100 text-indigo-700 hover:bg-indigo-200 border border-indigo-300 px-2 py-1 rounded transition"
         onClick={handleExport}
       >
-        📷 Ảnh
+        Xuất Ảnh
       </button>
 
       {/* Vùng render ẩn - vẫn giữ nguyên logic cũ */}
