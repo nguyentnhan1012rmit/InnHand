@@ -1,7 +1,8 @@
 import React, { useRef } from "react";
-import html2canvas from "html2canvas";
+import { toBlob } from "html-to-image"; // Import thư viện mới
 import { saveAs } from "file-saver";
 import InvoiceImagePreview from "./InvoiceImagePreview";
+import { toast } from "react-toastify";
 
 function ExportInvoiceAsImage({ bill, houseDetails }) {
   const hiddenRef = useRef();
@@ -10,32 +11,34 @@ function ExportInvoiceAsImage({ bill, houseDetails }) {
     if (!hiddenRef.current) return;
 
     try {
-      // Đảm bảo DOM đã render xong trước khi chụp ảnh
-      const canvas = await html2canvas(hiddenRef.current, {
-        scale: 2, // Độ nét cao hơn
-        useCORS: true, // Sử dụng CORS nếu có hình ảnh từ nguồn ngoài
-        logging: true, // Ghi log nếu có lỗi khi chụp
+      // Dùng toBlob của html-to-image thay cho html2canvas
+      const blob = await toBlob(hiddenRef.current, { 
+        cacheBust: true, 
+        pixelRatio: 3, // Tăng độ nét lên gấp 3 lần
+        backgroundColor: "white" // Đảm bảo nền trắng, không bị trong suốt
       });
 
-      // Tạo ảnh blob và tải về dưới dạng file PNG
-      canvas.toBlob((blob) => {
-        const fileName = `${houseDetails.tenNhaTro}_Phong${bill.soPhong}.png`.replace(/\s+/g, "_");
-        saveAs(blob, fileName);
-      });
+      const fileName = `${houseDetails.tenNhaTro}_Phong${bill.soPhong}.png`.replace(/\s+/g, "_");
+      saveAs(blob, fileName);
+      toast.success("📸 Đã lưu ảnh thành công!");
     } catch (error) {
       console.error("Lỗi khi xuất ảnh: ", error);
+      toast.error("❌ Không thể xuất ảnh");
     }
   };
 
   return (
     <>
-      <button className="btn btn-outline-secondary btn-sm" onClick={handleExport}>
-        📷 Xuất ảnh
+      <button 
+        className="text-xs bg-indigo-100 text-indigo-700 hover:bg-indigo-200 border border-indigo-300 px-2 py-1 rounded transition"
+        onClick={handleExport}
+      >
+        📷 Ảnh
       </button>
 
-      {/* Vùng render ẩn hóa đơn để chụp */}
+      {/* Vùng render ẩn - vẫn giữ nguyên logic cũ */}
       <div style={{ position: "absolute", left: "-9999px", top: 0 }}>
-        <div ref={hiddenRef}>
+        <div ref={hiddenRef} className="bg-white p-4"> {/* Thêm bg-white để chắc chắn có nền */}
           <InvoiceImagePreview bill={bill} houseName={houseDetails} />
         </div>
       </div>

@@ -5,9 +5,11 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
+import { formatCurrency } from "../utils/formatters";
+
+// Import components - Đã bỏ EditBillForm
 import ExportInvoiceAsImage from "../components/ExportInvoiceAsImage";
 import ExportAllInvoicesAsZip from "../components/ExportAllInvoicesAsZip";
-import EditBillForm from "../components/EditBillForm";
 
 function InvoiceManager() {
   const [bills, setBills] = useState([]);
@@ -17,7 +19,8 @@ function InvoiceManager() {
   const [filterDate, setFilterDate] = useState(new Date());
   const [selectedMonth, setSelectedMonth] = useState(filterDate.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(filterDate.getFullYear());
-  const [editingBillId, setEditingBillId] = useState(null);
+  
+  // Đã xóa state editingBillId
 
   useEffect(() => {
     const fetchHouses = async () => {
@@ -56,7 +59,6 @@ function InvoiceManager() {
       return parseInt(a.soPhong.toString().replace(/\D/g, "")) - parseInt(b.soPhong.toString().replace(/\D/g, ""));
     });
 
-    // Giữ hóa đơn mới nhất cho mỗi roomId theo tháng/năm
     const uniqueLatest = {};
     filtered.forEach((bill) => {
       const key = `${bill.roomId}-${bill.thang}-${bill.nam}`;
@@ -72,10 +74,9 @@ function InvoiceManager() {
     setFilteredBills(Object.values(uniqueLatest));
   }, [selectedHouseId, selectedMonth, selectedYear, bills]);
 
-  // Lấy đầy đủ thông tin của nhà trọ
   const getHouseDetails = (houseId) => {
     const house = houses.find((h) => h.id === houseId);
-    return house ? house : {};  // Trả về đối tượng nhà trọ đầy đủ, bao gồm giaDien, giaNuoc
+    return house ? house : {};
   };
 
   const exportToExcel = () => {
@@ -83,7 +84,6 @@ function InvoiceManager() {
     const houseName = house ? house.tenNhaTro : "tat_ca";
 
     const data = filteredBills.map((b) => {
-      // Lấy thông tin giá điện và nước từ houseDetails
       const houseDetails = houses.find(h => h.id === b.houseId);
       const tienDien = houseDetails ? houseDetails.giaDien * b.chiSoDienCu : 0;
       const tienNuoc = houseDetails ? houseDetails.giaNuoc * b.chiSoNuocCu : 0;
@@ -117,130 +117,121 @@ function InvoiceManager() {
 
   const totalRevenue = filteredBills.reduce((sum, b) => sum + (b.tongTien || 0), 0);
 
+  const inputClass = "w-full border border-gray-300 rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition";
+  const labelClass = "block text-sm font-medium text-gray-700 mb-1";
+  const thClass = "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider bg-gray-50 border-b";
+  const tdClass = "px-4 py-3 whitespace-nowrap text-sm text-gray-700 border-b";
+
   return (
-    <div className="container mt-5">
-      <h2>Quản lý hóa đơn</h2>
+    <div className="max-w-6xl mx-auto p-4 mt-6">
+      <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b pb-4">📄 Quản lý hóa đơn</h2>
 
-      {/* Bộ lọc */}
-      <div className="row mb-4">
-        <div className="col-md-4 mb-2">
-          <label className="form-label">Nhà trọ</label>
-          <select
-            className="form-select"
-            value={selectedHouseId}
-            onChange={(e) => setSelectedHouseId(e.target.value)}
-          >
-            <option value="">-- Tất cả --</option>
-            {houses.map((house) => (
-              <option key={house.id} value={house.id}>{house.tenNhaTro}</option>
-            ))}
-          </select>
-        </div>
+      <div className="bg-white p-5 rounded-lg shadow-sm border border-gray-200 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 align-items-end">
+          <div>
+            <label className={labelClass}>Lọc theo Nhà trọ</label>
+            <select
+              className={inputClass}
+              value={selectedHouseId}
+              onChange={(e) => setSelectedHouseId(e.target.value)}
+            >
+              <option value="">-- Tất cả nhà trọ --</option>
+              {houses.map((house) => (
+                <option key={house.id} value={house.id}>{house.tenNhaTro}</option>
+              ))}
+            </select>
+          </div>
 
-        <div className="col-md-4 mb-2">
-          <label className="form-label">Chọn tháng & năm</label>
-          <DatePicker
-            selected={filterDate}
-            onChange={(date) => {
-              setFilterDate(date);
-              setSelectedMonth(date.getMonth() + 1);
-              setSelectedYear(date.getFullYear());
-            }}
-            dateFormat="MM/yyyy"
-            showMonthYearPicker
-            showFullMonthYearPicker
-            showYearDropdown
-            scrollableYearDropdown
-            yearDropdownItemNumber={10}
-            className="form-control"
-          />
-        </div>
+          <div>
+            <label className={labelClass}>Chọn tháng & năm</label>
+            <div className="w-full">
+              <DatePicker
+                selected={filterDate}
+                onChange={(date) => {
+                  setFilterDate(date);
+                  setSelectedMonth(date.getMonth() + 1);
+                  setSelectedYear(date.getFullYear());
+                }}
+                dateFormat="MM/yyyy"
+                showMonthYearPicker
+                showFullMonthYearPicker
+                className={inputClass}
+                wrapperClassName="w-full"
+              />
+            </div>
+          </div>
 
-        <div className="col-md-4 d-flex flex-column gap-2 justify-content-end mb-2">
-          <button
-            className="btn btn-success w-100"
-            onClick={exportToExcel}
-            disabled={filteredBills.length === 0}
-          >
-            📄 Xuất Excel
-          </button>
+          <div className="flex flex-col gap-2">
+            <button
+              className="w-full bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded transition flex items-center justify-center gap-2"
+              onClick={exportToExcel}
+              disabled={filteredBills.length === 0}
+            >
+              📊 Xuất Excel
+            </button>
 
-          <ExportAllInvoicesAsZip
-            bills={filteredBills}
-            houseName={getHouseName(selectedHouseId)}
-            thang={selectedMonth}
-            nam={selectedYear}
-          />
+            <ExportAllInvoicesAsZip
+              bills={filteredBills}
+              houseName={getHouseName(selectedHouseId) || "All"}
+              thang={selectedMonth}
+              nam={selectedYear}
+            />
+          </div>
         </div>
       </div>
 
-      {/* Danh sách hóa đơn */}
       {filteredBills.length > 0 ? (
-        <div className="table-responsive">
-          <table className="table table-bordered table-striped">
-            <thead>
-              <tr>
-                <th>Tháng/Năm</th>
-                <th>Tên nhà trọ</th>
-                <th>Phòng</th>
-                <th>Tiền phòng</th>
-                <th>Điện</th>
-                <th>Nước</th>
-                <th>Internet</th>
-                <th>Rác</th>
-                <th>Điều chỉnh giá</th>
-                <th>Tổng cộng</th>
-                <th>Xuất ảnh</th>
-                <th>Sửa hóa đơn</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredBills.map((bill) => (
-                <React.Fragment key={bill.id}>
-                  <tr>
-                    <td>{bill.thang}/{bill.nam}</td>
-                    <td>{getHouseName(bill.houseId)}</td>
-                    <td>{bill.soPhong}</td>
-                    <td>{bill.tienPhong?.toLocaleString()}đ</td>
-                    <td>{bill.tienDien?.toLocaleString()}đ</td>
-                    <td>{bill.tienNuoc?.toLocaleString()}đ</td>
-                    <td>{bill.tienInternet?.toLocaleString()}đ</td>
-                    <td>{bill.tienRac?.toLocaleString()}đ</td>
-                    <td>{bill.adjustmentAmount?.toLocaleString()}đ</td>
-                    <td><strong>{bill.tongTien?.toLocaleString()}đ</strong></td>
-                    <td>
-                      <ExportInvoiceAsImage bill={bill} houseDetails={getHouseDetails(bill.houseId)} />
+        <div className="bg-white shadow-md rounded-lg overflow-hidden border border-gray-200">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead>
+                <tr>
+                  <th className={thClass}>Tháng</th>
+                  <th className={thClass}>Nhà trọ</th>
+                  <th className={thClass}>Phòng</th>
+                  <th className={thClass}>Tiền phòng</th>
+                  <th className={thClass}>Điện</th>
+                  <th className={thClass}>Nước</th>
+                  <th className={thClass}>Internet</th>
+                  <th className={thClass}>Tổng cộng</th>
+                  <th className={thClass}>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredBills.map((bill) => (
+                  <tr key={bill.id} className="hover:bg-gray-50 transition">
+                    <td className={tdClass}>{bill.thang}/{bill.nam}</td>
+                    <td className={tdClass}>{getHouseName(bill.houseId)}</td>
+                    <td className={tdClass}><span className="font-bold text-blue-600">{bill.soPhong}</span></td>
+                    <td className={tdClass}>{formatCurrency(bill.tienPhong)}</td>
+                    <td className={tdClass}>{formatCurrency(bill.tienDien)}</td>
+                    <td className={tdClass}>{formatCurrency(bill.tienNuoc)}</td>
+                    <td className={tdClass}>{formatCurrency(bill.tienInternet)}</td>
+                    <td className={tdClass}>
+                      <span className="font-bold text-red-600 text-base">{formatCurrency(bill.tongTien)}</span>
                     </td>
-                    <td>
-                      <button
-                        className="btn btn-sm btn-outline-warning"
-                        onClick={() =>
-                          setEditingBillId(editingBillId === bill.id ? null : bill.id)
-                        }
-                      >
-                        🖉
-                      </button>
+                    <td className={tdClass}>
+                      <div className="flex gap-2">
+                        <ExportInvoiceAsImage bill={bill} houseDetails={getHouseDetails(bill.houseId)} />
+                        {/* Nút sửa đã được gỡ bỏ tại đây */}
+                      </div>
                     </td>
                   </tr>
-                  {editingBillId === bill.id && (
-                    <tr>
-                      <td colSpan="12">
-                        <EditBillForm bill={bill} onClose={() => setEditingBillId(null)} />
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              ))}
-
-              <tr>
-                <td colSpan="11" className="text-end"><strong>Tổng doanh thu:</strong></td>
-                <td><strong>{totalRevenue.toLocaleString()}đ</strong></td>
-              </tr>
-            </tbody>
-          </table>
+                ))}
+                
+                <tr className="bg-gray-100 font-bold">
+                  <td colSpan="7" className="px-4 py-3 text-right text-gray-700 uppercase">Tổng doanh thu:</td>
+                  <td className="px-4 py-3 text-red-600 text-lg">{formatCurrency(totalRevenue)} đ</td>
+                  <td className="px-4 py-3"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
-        <p>Không có hóa đơn nào khớp với điều kiện lọc.</p>
+        <div className="text-center p-10 bg-gray-50 rounded-lg border border-dashed border-gray-300">
+          <p className="text-gray-500 text-lg">📭 Không có hóa đơn nào khớp với điều kiện lọc.</p>
+        </div>
       )}
     </div>
   );

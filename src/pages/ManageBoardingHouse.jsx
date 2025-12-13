@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { db } from '../firebaseConfig';
-import { collection, getDocs, doc, updateDoc, writeBatch, query, where } from 'firebase/firestore';  // Import đúng query và where
+import { collection, getDocs, doc, updateDoc, writeBatch, query, where } from 'firebase/firestore';
+import { toast } from 'react-toastify';
+import { formatCurrency, unformatCurrency } from '../utils/formatters';
 
 function ManageBoardingHouse() {
   const [houses, setHouses] = useState([]);
@@ -8,7 +10,7 @@ function ManageBoardingHouse() {
   const [houseForm, setHouseForm] = useState({ tenNhaTro: '', phiRac: '', phiInternet: '', giaDien: '', giaNuoc: '', ngayTinhTien: '' });
 
   const [rooms, setRooms] = useState([]);
-  const [selectedRoomId, setSelectedRoomId] = useState('');  // Đảm bảo selectedRoomId có giá trị ban đầu
+  const [selectedRoomId, setSelectedRoomId] = useState('');
   const [roomForm, setRoomForm] = useState({ giaPhong: '', chiSoDienCu: '', chiSoNuocCu: '', khongInternet: false });
 
   const [loadingHouse, setLoadingHouse] = useState(false);
@@ -38,15 +40,14 @@ function ManageBoardingHouse() {
     }
 
     const fetchRooms = async () => {
-      const q = query(collection(db, 'rooms'), where('houseId', '==', selectedHouseId));  // Query rooms by houseId
+      const q = query(collection(db, 'rooms'), where('houseId', '==', selectedHouseId));
       const snapshot = await getDocs(q);
       const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setRooms(data);
     };
     fetchRooms();
-  }, [selectedHouseId]);
+  }, [selectedHouseId, houses]);
 
-  // Hàm xử lý khi người dùng chọn phòng
   const handleSelectRoom = (roomId) => {
     setSelectedRoomId(roomId);
     const room = rooms.find(r => r.id === roomId);
@@ -64,10 +65,17 @@ function ManageBoardingHouse() {
     if (!window.confirm("Bạn có chắc muốn cập nhật thông tin nhà trọ này?")) return;
     try {
       setLoadingHouse(true);
-      await updateDoc(doc(db, 'boarding_houses', selectedHouseId), houseForm);
-      alert('✅ Đã cập nhật thông tin nhà trọ');
+      await updateDoc(doc(db, 'boarding_houses', selectedHouseId), {
+        ...houseForm,
+        phiRac: parseInt(houseForm.phiRac),
+        phiInternet: parseInt(houseForm.phiInternet),
+        giaDien: parseInt(houseForm.giaDien),
+        giaNuoc: parseInt(houseForm.giaNuoc)
+      });
+      toast.success('✅ Đã cập nhật thông tin nhà trọ');
     } catch (err) {
-      alert('❌ Lỗi khi lưu nhà trọ');
+      toast.error('❌ Lỗi khi lưu nhà trọ');
+      console.error(err);
     } finally {
       setLoadingHouse(false);
     }
@@ -77,51 +85,48 @@ function ManageBoardingHouse() {
     if (!window.confirm("Bạn có chắc muốn cập nhật thông tin phòng này?")) return;
     try {
       setLoadingRoom(true);
-      await updateDoc(doc(db, 'rooms', selectedRoomId), roomForm);
-      alert('✅ Đã cập nhật thông tin phòng');
+      await updateDoc(doc(db, 'rooms', selectedRoomId), {
+        ...roomForm,
+        giaPhong: parseInt(roomForm.giaPhong),
+        chiSoDienCu: parseFloat(roomForm.chiSoDienCu),
+        chiSoNuocCu: parseFloat(roomForm.chiSoNuocCu)
+      });
+      toast.success('✅ Đã cập nhật thông tin phòng');
     } catch (err) {
-      alert('❌ Lỗi khi lưu phòng');
+      toast.error('❌ Lỗi khi lưu phòng');
     } finally {
       setLoadingRoom(false);
     }
   };
 
   const handleDeleteHouse = async () => {
-    if (!window.confirm("Bạn có chắc muốn xóa nhà trọ này và tất cả các phòng, hóa đơn liên quan?")) return;
+    if (!window.confirm("CẢNH BÁO: Bạn có chắc muốn xóa nhà trọ này?\nTất cả phòng và hóa đơn liên quan sẽ bị xóa vĩnh viễn!")) return;
     try {
       setLoadingHouse(true);
-
-      // Tạo batch để thực hiện các thao tác xóa
       const batch = writeBatch(db);
 
-      // Xóa tất cả các phòng của nhà trọ
+      // 1. Xóa phòng
       const qRooms = query(collection(db, 'rooms'), where('houseId', '==', selectedHouseId));
       const roomSnapshot = await getDocs(qRooms);
-      roomSnapshot.forEach(doc => {
-        batch.delete(doc.ref); // Xóa từng phòng
-      });
+      roomSnapshot.forEach(doc => batch.delete(doc.ref));
 
-      // Xóa tất cả các hóa đơn của nhà trọ
+      // 2. Xóa hóa đơn
       const qBills = query(collection(db, 'bills'), where('houseId', '==', selectedHouseId));
       const billSnapshot = await getDocs(qBills);
-      billSnapshot.forEach(doc => {
-        batch.delete(doc.ref); // Xóa từng hóa đơn
-      });
+      billSnapshot.forEach(doc => batch.delete(doc.ref));
 
-      // Xóa nhà trọ
+      // 3. Xóa nhà trọ
       batch.delete(doc(db, 'boarding_houses', selectedHouseId));
 
-      // Thực hiện batch xóa
       await batch.commit();
 
-      // Cập nhật lại danh sách nhà trọ và phòng
       setHouses(houses.filter(h => h.id !== selectedHouseId));
       setSelectedHouseId('');
       setRooms([]);
-
-      alert('✅ Nhà trọ và tất cả các phòng, hóa đơn đã được xóa');
+      toast.success('✅ Đã xóa hoàn toàn nhà trọ!');
     } catch (err) {
-      alert('❌ Lỗi khi xóa nhà trọ');
+      toast.error('❌ Lỗi khi xóa nhà trọ');
+      console.error(err);
     } finally {
       setLoadingHouse(false);
     }
@@ -133,110 +138,141 @@ function ManageBoardingHouse() {
     return parsed;
   };
 
-  const formatCurrency = (val) => val ? Number(val).toLocaleString("en-US") : "";
-  const unformatCurrency = (val) => val.replace(/[^0-9]/g, "");
+  const inputClass = "w-full border border-gray-300 rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition";
+  const labelClass = "block text-sm font-medium text-gray-700 mb-1";
+  const sectionClass = "bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6";
 
   return (
-    <div>
-      <h3>🛠 Quản lý nhà trọ & phòng</h3>
+    <div className="max-w-4xl mx-auto mt-4">
+      <div className={sectionClass}>
+        <h3 className="text-xl font-bold text-gray-800 mb-4 border-b pb-2">🛠 Chọn nhà trọ cần quản lý</h3>
+        <select 
+          className={inputClass} 
+          onChange={e => setSelectedHouseId(e.target.value)} 
+          value={selectedHouseId}
+        >
+          <option value="">-- Chọn nhà trọ --</option>
+          {houses.map(h => <option key={h.id} value={h.id}>{h.tenNhaTro}</option>)}
+        </select>
+      </div>
 
-      <label className="form-label">Chọn nhà trọ:</label>
-      <select className="form-select mb-3" onChange={e => setSelectedHouseId(e.target.value)} value={selectedHouseId}>
-        <option value="">-- Chọn nhà trọ --</option>
-        {houses.map(h => <option key={h.id} value={h.id}>{h.tenNhaTro}</option>)}
-      </select>
-
-      {selectedHouseId && (
-        <div className="mb-5">
-          <h5>Chỉnh sửa nhà trọ</h5>
-          <div className="mb-2">
-            <label className="form-label">Tên nhà trọ</label>
-            <input className="form-control" value={houseForm.tenNhaTro} onChange={e => setHouseForm({ ...houseForm, tenNhaTro: e.target.value })} />
-          </div>
-          <div className="mb-2">
-            <label className="form-label">Tiền rác</label>
-            <input className="form-control" value={formatCurrency(houseForm.phiRac)} onChange={e => setHouseForm({ ...houseForm, phiRac: unformatCurrency(e.target.value) })} />
-          </div>
-          <div className="mb-2">
-            <label className="form-label">Tiền Internet</label>
-            <input className="form-control" value={formatCurrency(houseForm.phiInternet)} onChange={e => setHouseForm({ ...houseForm, phiInternet: unformatCurrency(e.target.value) })} />
-          </div>
-          <div className="mb-2">
-            <label className="form-label">Đơn giá điện (VNĐ/kWh)</label>
-            <input className="form-control" value={formatCurrency(houseForm.giaDien)} onChange={e => setHouseForm({ ...houseForm, giaDien: unformatCurrency(e.target.value) })} />
-          </div>
-          <div className="mb-2">
-            <label className="form-label">Đơn giá nước (VNĐ/m³)</label>
-            <input className="form-control" value={formatCurrency(houseForm.giaNuoc)} onChange={e => setHouseForm({ ...houseForm, giaNuoc: unformatCurrency(e.target.value) })} />
-          </div>
-          <div className="mb-2">
-            <label className="form-label">Ngày chốt số (1–31)</label>
-            <input className="form-control" value={houseForm.ngayTinhTien} onChange={e => setHouseForm({ ...houseForm, ngayTinhTien: e.target.value })} />
-          </div>
-          <button className="btn btn-primary" onClick={handleUpdateHouse} disabled={loadingHouse}>
-            {loadingHouse ? "Đang lưu..." : "💾 Lưu nhà trọ"}
-          </button>
-          <button className="btn btn-danger ml-2" onClick={handleDeleteHouse} disabled={loadingHouse}>
-            {loadingHouse ? "Đang xóa..." : "🗑️ Xóa nhà trọ"}
-          </button>
-        </div>
-      )}
-
-      {rooms.length > 0 && (
-        <div>
-          <h5>Danh sách phòng</h5>
-          <select className="form-select mb-3" onChange={e => handleSelectRoom(e.target.value)} value={selectedRoomId}>
-            <option value="">-- Chọn phòng --</option>
-            {[...rooms]
-              .sort((a, b) => getSortKey(a.soPhong) - getSortKey(b.soPhong))
-              .map(r => (
-                <option key={r.id} value={r.id}>
-                  Phòng {r.soPhong === '13' ? '12A' : r.soPhong}
-                </option>
-              ))}
-          </select>
-
-          {selectedRoomId && (
-            <div>
-              <h6>Chỉnh sửa phòng</h6>
-              <div className="mb-2">
-                <label className="form-label">Giá phòng (VND)</label>
-                <input
-                  className="form-control"
-                  value={formatCurrency(roomForm.giaPhong)}
-                  onChange={e => setRoomForm({
-                    ...roomForm,
-                    giaPhong: unformatCurrency(e.target.value)
-                  })}
-                />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {selectedHouseId && (
+          <div className={sectionClass}>
+            <h5 className="text-lg font-bold text-blue-700 mb-4">🏠 Sửa thông tin nhà trọ</h5>
+            <div className="space-y-3">
+              <div>
+                <label className={labelClass}>Tên nhà trọ</label>
+                <input className={inputClass} value={houseForm.tenNhaTro} onChange={e => setHouseForm({ ...houseForm, tenNhaTro: e.target.value })} />
               </div>
-              <div className="mb-2">
-                <label className="form-label">Chỉ số điện cũ</label>
-                <input className="form-control" value={roomForm.chiSoDienCu} onChange={e => setRoomForm({ ...roomForm, chiSoDienCu: e.target.value })} />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelClass}>Tiền rác</label>
+                  <input className={inputClass} value={formatCurrency(houseForm.phiRac)} onChange={e => setHouseForm({ ...houseForm, phiRac: unformatCurrency(e.target.value) })} />
+                </div>
+                <div>
+                  <label className={labelClass}>Internet</label>
+                  <input className={inputClass} value={formatCurrency(houseForm.phiInternet)} onChange={e => setHouseForm({ ...houseForm, phiInternet: unformatCurrency(e.target.value) })} />
+                </div>
               </div>
-              <div className="mb-2">
-                <label className="form-label">Chỉ số nước cũ</label>
-                <input className="form-control" value={roomForm.chiSoNuocCu} onChange={e => setRoomForm({ ...roomForm, chiSoNuocCu: e.target.value })} />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelClass}>Giá điện</label>
+                  <input className={inputClass} value={formatCurrency(houseForm.giaDien)} onChange={e => setHouseForm({ ...houseForm, giaDien: unformatCurrency(e.target.value) })} />
+                </div>
+                <div>
+                  <label className={labelClass}>Giá nước</label>
+                  <input className={inputClass} value={formatCurrency(houseForm.giaNuoc)} onChange={e => setHouseForm({ ...houseForm, giaNuoc: unformatCurrency(e.target.value) })} />
+                </div>
               </div>
-              <div className="form-check mb-3">
-                <input
-                  type="checkbox"
-                  className="form-check-input"
-                  id="noInternet"
-                  checked={roomForm.khongInternet}
-                  onChange={() => setRoomForm({ ...roomForm, khongInternet: !roomForm.khongInternet })}
-                />
-                <label className="form-check-label" htmlFor="noInternet">
-                  Không sử dụng Internet
-                </label>
+              <div>
+                <label className={labelClass}>Ngày chốt số</label>
+                <input className={inputClass} type="number" value={houseForm.ngayTinhTien} onChange={e => setHouseForm({ ...houseForm, ngayTinhTien: e.target.value })} />
               </div>
-              <button className="btn btn-success" onClick={handleUpdateRoom} disabled={loadingRoom}>
-                {loadingRoom ? "Đang lưu..." : "💾 Lưu phòng"}
-              </button>
+              
+              <div className="flex gap-2 mt-4">
+                <button 
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded transition" 
+                  onClick={handleUpdateHouse} 
+                  disabled={loadingHouse}
+                >
+                  {loadingHouse ? "Lưu..." : "Lưu Thay Đổi"}
+                </button>
+                <button 
+                  className="px-3 bg-red-100 hover:bg-red-200 text-red-700 rounded transition border border-red-300" 
+                  onClick={handleDeleteHouse} 
+                  disabled={loadingHouse}
+                  title="Xóa nhà trọ"
+                >
+                  🗑️
+                </button>
+              </div>
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+
+        {rooms.length > 0 && (
+          <div className={sectionClass}>
+            <h5 className="text-lg font-bold text-green-700 mb-4">🚪 Sửa thông tin phòng</h5>
+            <select 
+              className={`${inputClass} mb-4`} 
+              onChange={e => handleSelectRoom(e.target.value)} 
+              value={selectedRoomId}
+            >
+              <option value="">-- Chọn phòng --</option>
+              {[...rooms]
+                .sort((a, b) => getSortKey(a.soPhong) - getSortKey(b.soPhong))
+                .map(r => (
+                  <option key={r.id} value={r.id}>
+                    Phòng {r.soPhong === '13' ? '12A' : r.soPhong}
+                  </option>
+                ))}
+            </select>
+
+            {selectedRoomId && (
+              <div className="space-y-3 animate-fade-in">
+                <div>
+                  <label className={labelClass}>Giá phòng (VND)</label>
+                  <input
+                    className={inputClass}
+                    value={formatCurrency(roomForm.giaPhong)}
+                    onChange={e => setRoomForm({ ...roomForm, giaPhong: unformatCurrency(e.target.value) })}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={labelClass}>Chỉ số Điện</label>
+                    <input type="number" className={inputClass} value={roomForm.chiSoDienCu} onChange={e => setRoomForm({ ...roomForm, chiSoDienCu: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Chỉ số Nước</label>
+                    <input type="number" className={inputClass} value={roomForm.chiSoNuocCu} onChange={e => setRoomForm({ ...roomForm, chiSoNuocCu: e.target.value })} />
+                  </div>
+                </div>
+                <div className="flex items-center mt-2">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 text-green-600 rounded focus:ring-green-500 border-gray-300"
+                    id="noInternet"
+                    checked={roomForm.khongInternet}
+                    onChange={() => setRoomForm({ ...roomForm, khongInternet: !roomForm.khongInternet })}
+                  />
+                  <label className="ml-2 text-sm text-gray-700 cursor-pointer" htmlFor="noInternet">
+                    Không sử dụng Internet
+                  </label>
+                </div>
+                <button 
+                  className="w-full mt-4 bg-green-600 hover:bg-green-700 text-white py-2 rounded transition" 
+                  onClick={handleUpdateRoom} 
+                  disabled={loadingRoom}
+                >
+                  {loadingRoom ? "Lưu..." : "Cập Nhật Phòng"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
