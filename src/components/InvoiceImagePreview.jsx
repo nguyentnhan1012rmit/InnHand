@@ -86,7 +86,7 @@ function InvoiceImagePreview({ bill, houseName }) {
 
           {adjustmentAmount !== 0 && (
             <tr className="h-8 text-orange-600">
-              <td className="font-medium italic">6. Đ/C: {adjustmentNote}</td>
+              <td className="font-medium italic">6. Điều chỉnh giá: {adjustmentNote}</td>
               <td className="text-right">{format(adjustmentAmount)}</td>
             </tr>
           )}

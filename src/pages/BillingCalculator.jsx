@@ -77,7 +77,8 @@ function BillingCalculator() {
       return;
     }
 
-    const soDien =ybMoi - dienCu;
+    // ĐÃ SỬA LỖI Ở DÒNG DƯỚI NÀY (ybMoi -> dienMoi)
+    const soDien = dienMoi - dienCu;
     const soNuoc = nuocMoi - nuocCu;
 
     if (soDien < 0 || soNuoc < 0) {
@@ -164,7 +165,7 @@ function BillingCalculator() {
 
   return (
     <div className="max-w-4xl mx-auto p-6 bg-white shadow-lg rounded-xl mt-6">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b pb-4">Tính tiền phòng</h2>
+      <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b pb-4">💰 Tính tiền phòng</h2>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
         <div>
@@ -231,9 +232,9 @@ function BillingCalculator() {
       {selectedRoom && (
         <div className="animate-fade-in-up">
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6 text-sm text-blue-800 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <p><strong>Giá thuê:</strong> {formatCurrency(selectedRoom.giaPhong)} VND</p>
-            <p><strong>Điện cũ:</strong> {selectedRoom.chiSoDienCu} kWh</p>
-            <p><strong>Nước cũ:</strong> {selectedRoom.chiSoNuocCu} m³</p>
+            <p><strong>🏠 Giá thuê:</strong> {formatCurrency(selectedRoom.giaPhong)} VND</p>
+            <p><strong>⚡ Điện cũ:</strong> {selectedRoom.chiSoDienCu} kWh</p>
+            <p><strong>💧 Nước cũ:</strong> {selectedRoom.chiSoNuocCu} m³</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
@@ -313,7 +314,7 @@ function BillingCalculator() {
             className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg shadow transition duration-200"
             onClick={tinhTien}
           >
-            Tính tiền ngay
+            🧮 Tính tiền ngay
           </button>
         </div>
       )}
@@ -348,7 +349,7 @@ function BillingCalculator() {
               className="mt-6 w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition duration-200"
               onClick={handleLuuHoaDon}
             >
-              Lưu & Cập nhật chỉ số
+              💾 Lưu & Cập nhật chỉ số
             </button>
           </div>
         </div>
