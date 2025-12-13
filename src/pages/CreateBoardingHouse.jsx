@@ -187,7 +187,7 @@ function CreateBoardingHouse() {
         </div>
 
         <div className="mb-6">
-          <label className={labelClass}>Ngày chốt số hàng tháng</label>
+          <label className={labelClass}>Ngày tính tiền hàng tháng</label>
           <input
             type="number"
             value={ngayTinhTien}
@@ -217,7 +217,7 @@ function CreateBoardingHouse() {
                         className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                       />
                       <label htmlFor={`no-internet-${index}`} className="ml-2 text-xs text-gray-600 cursor-pointer select-none">
-                        Không dùng Net
+                        Không dùng Internet
                       </label>
                     </div>
                   </div>
@@ -246,7 +246,7 @@ function CreateBoardingHouse() {
           }`}
           disabled={loading}
         >
-          {loading ? "⏳ Đang xử lý..." : "💾 Lưu Nhà Trọ & Phòng"}
+          {loading ? "⏳ Đang xử lý..." : "Lưu Nhà Trọ & Phòng"}
         </button>
       </form>
     </div>
