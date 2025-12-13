@@ -13,11 +13,11 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam }) {
       toast.warning("Không có hóa đơn để xuất!");
       return;
     }
-    
+
     const zip = new JSZip();
     const folderName = `HoaDon_${houseName}_${thang}_${nam}`.replace(/\s+/g, "_");
     const imgFolder = zip.folder(folderName);
-    
+
     toast.info("⏳ Đang nén ảnh, vui lòng chờ...");
 
     try {
@@ -26,12 +26,12 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam }) {
         const node = document.getElementById(`invoice-hidden-${i}`);
         if (!node) return null;
 
-        const blob = await toBlob(node, { 
-          cacheBust: true, 
+        const blob = await toBlob(node, {
+          cacheBust: true,
           pixelRatio: 2,
           backgroundColor: "white"
         });
-        
+
         const filename = `${houseName}_Phong${bill.soPhong}.png`.replace(/\s+/g, "_");
         imgFolder.file(filename, blob);
       });
@@ -49,11 +49,11 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam }) {
 
   return (
     <>
-      <button 
+      <button
         className="w-full bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-4 rounded transition flex items-center justify-center gap-2"
         onClick={handleExportAll}
       >
-        📦 Tải tất cả ảnh (ZIP)
+        Tải tất cả ảnh (ZIP)
       </button>
 
       {/* Hidden area */}

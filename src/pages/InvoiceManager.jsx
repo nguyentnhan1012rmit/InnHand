@@ -19,7 +19,7 @@ function InvoiceManager() {
   const [filterDate, setFilterDate] = useState(new Date());
   const [selectedMonth, setSelectedMonth] = useState(filterDate.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(filterDate.getFullYear());
-  
+
   // State quản lý sắp xếp: mặc định sắp theo thời gian giảm dần (mới nhất lên đầu)
   const [sortConfig, setSortConfig] = useState({ key: 'time', direction: 'desc' });
 
@@ -114,7 +114,7 @@ function InvoiceManager() {
   }, [filteredBills, sortConfig, houses]);
 
   // Component hiển thị icon mũi tên
-// Component hiển thị icon mũi tên SVG xịn xò
+  // Component hiển thị icon mũi tên SVG xịn xò
   const SortIcon = ({ column }) => {
     // Trường hợp chưa sort cột này (hiện mũi tên 2 chiều mờ)
     if (sortConfig.key !== column) {
@@ -190,7 +190,7 @@ function InvoiceManager() {
 
   const inputClass = "w-full border border-gray-300 rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition";
   const labelClass = "block text-sm font-medium text-gray-700 mb-1";
-  
+
   // Style cho Header có thể sort được
   const thSortable = "px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider bg-gray-100 border-b cursor-pointer hover:bg-gray-200 transition select-none";
   const thClass = "px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider bg-gray-100 border-b";
@@ -198,7 +198,7 @@ function InvoiceManager() {
 
   return (
     <div className="max-w-6xl mx-auto p-4 mt-6">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b pb-4">📄 Quản lý hóa đơn</h2>
+      <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b pb-4">Quản lý hóa đơn</h2>
 
       <div className="bg-white p-5 rounded-lg shadow-sm border border-gray-200 mb-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 align-items-end">
@@ -241,7 +241,7 @@ function InvoiceManager() {
               onClick={exportToExcel}
               disabled={sortedBills.length === 0}
             >
-              📊 Xuất Excel
+              Xuất Excel
             </button>
 
             <ExportAllInvoicesAsZip
@@ -307,7 +307,7 @@ function InvoiceManager() {
                     </td>
                   </tr>
                 ))}
-                
+
                 <tr className="bg-gray-100 font-bold">
                   <td colSpan="7" className="px-4 py-3 text-right text-gray-700 uppercase">Tổng doanh thu:</td>
                   <td className="px-4 py-3 text-red-600 text-lg">{formatCurrency(totalRevenue)} đ</td>
