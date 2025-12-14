@@ -1,10 +1,8 @@
-// src/App.jsx
 import React from "react";
-import { BrowserRouter as Router, Routes, Route, Link } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, NavLink } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-// Import các trang từ thư mục pages (theo cấu trúc mới)
 import CreateBoardingHouse from "./pages/CreateBoardingHouse";
 import BillingCalculator from "./pages/BillingCalculator";
 import InvoiceManager from "./pages/InvoiceManager";
@@ -13,35 +11,68 @@ import ManageBoardingHouse from "./pages/ManageBoardingHouse";
 function App() {
   return (
     <Router>
-      {/* Thêm class 'mx-auto' để căn giữa và 'p-4' để tạo khoảng cách lề */}
-      <div className="container mx-auto p-4 max-w-6xl">
-        <h1 className="text-3xl font-bold text-center mb-6 text-blue-700">QUẢN LÝ NHÀ TRỌ</h1>
+      <div className="min-h-screen bg-gray-50 font-sans text-gray-900">
+        {/* Navigation Bar */}
+        <nav className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex justify-between h-16">
+              {/* Logo / Tên ứng dụng */}
+              <div className="flex items-center">
+                <span className="text-xl font-bold text-indigo-700 uppercase tracking-wide">
+                  Quản Lý Nhà Trọ
+                </span>
+              </div>
 
-        {/* Menu điều hướng được làm đẹp với Tailwind */}
-        <nav className="flex flex-wrap justify-center gap-3 mb-6">
-          <Link to="/create-house" className="px-4 py-2 border border-gray-600 rounded hover:bg-gray-100 transition">
-            Tạo nhà trọ
-          </Link>
-          <Link to="/calculate" className="px-4 py-2 border border-gray-600 rounded hover:bg-gray-100 transition">
-            Tính tiền
-          </Link>
-          <Link to="/invoices" className="px-4 py-2 border border-gray-600 rounded hover:bg-gray-100 transition">
-            Quản lý hóa đơn
-          </Link>
-          <Link to="/manage" className="px-4 py-2 border border-gray-600 rounded hover:bg-gray-100 transition">
-            Quản lý nhà & phòng
-          </Link>
+              {/* Menu điều hướng */}
+              <div className="flex items-center space-x-2 overflow-x-auto">
+                <NavLink
+                  to="/create-house"
+                  className={({ isActive }) =>
+                    `nav-link ${isActive ? "nav-link-active" : "nav-link-inactive"}`
+                  }
+                >
+                  Tạo nhà trọ
+                </NavLink>
+                <NavLink
+                  to="/calculate"
+                  className={({ isActive }) =>
+                    `nav-link ${isActive ? "nav-link-active" : "nav-link-inactive"}`
+                  }
+                >
+                  Tính tiền
+                </NavLink>
+                <NavLink
+                  to="/invoices"
+                  className={({ isActive }) =>
+                    `nav-link ${isActive ? "nav-link-active" : "nav-link-inactive"}`
+                  }
+                >
+                  Hóa đơn
+                </NavLink>
+                <NavLink
+                  to="/manage"
+                  className={({ isActive }) =>
+                    `nav-link ${isActive ? "nav-link-active" : "nav-link-inactive"}`
+                  }
+                >
+                  Quản lý
+                </NavLink>
+              </div>
+            </div>
+          </div>
         </nav>
 
-        <Routes>
-          <Route path="/create-house" element={<CreateBoardingHouse />} />
-          <Route path="/calculate" element={<BillingCalculator />} />
-          <Route path="/invoices" element={<InvoiceManager />} />
-          <Route path="/manage" element={<ManageBoardingHouse />} />
-          <Route path="/" element={<InvoiceManager />} />
-        </Routes>
+        {/* Main Content Area */}
+        <div className="page-container py-8">
+          <Routes>
+            <Route path="/create-house" element={<CreateBoardingHouse />} />
+            <Route path="/calculate" element={<BillingCalculator />} />
+            <Route path="/invoices" element={<InvoiceManager />} />
+            <Route path="/manage" element={<ManageBoardingHouse />} />
+            <Route path="/" element={<InvoiceManager />} />
+          </Routes>
+        </div>
 
-        {/* Component hiển thị thông báo nằm ở đây */}
         <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} />
       </div>
     </Router>

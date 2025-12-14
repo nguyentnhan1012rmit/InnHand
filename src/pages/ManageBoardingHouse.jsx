@@ -72,9 +72,9 @@ function ManageBoardingHouse() {
         giaDien: parseInt(houseForm.giaDien),
         giaNuoc: parseInt(houseForm.giaNuoc)
       });
-      toast.success('✅ Đã cập nhật thông tin nhà trọ');
+      toast.success('Đã cập nhật thông tin nhà trọ');
     } catch (err) {
-      toast.error('❌ Lỗi khi lưu nhà trọ');
+      toast.error('Lỗi khi lưu nhà trọ');
       console.error(err);
     } finally {
       setLoadingHouse(false);
@@ -91,9 +91,9 @@ function ManageBoardingHouse() {
         chiSoDienCu: parseFloat(roomForm.chiSoDienCu),
         chiSoNuocCu: parseFloat(roomForm.chiSoNuocCu)
       });
-      toast.success('✅ Đã cập nhật thông tin phòng');
+      toast.success('Đã cập nhật thông tin phòng');
     } catch (err) {
-      toast.error('❌ Lỗi khi lưu phòng');
+      toast.error('Lỗi khi lưu phòng');
     } finally {
       setLoadingRoom(false);
     }
@@ -123,9 +123,9 @@ function ManageBoardingHouse() {
       setHouses(houses.filter(h => h.id !== selectedHouseId));
       setSelectedHouseId('');
       setRooms([]);
-      toast.success('✅ Đã xóa hoàn toàn nhà trọ!');
+      toast.success('Đã xóa hoàn toàn nhà trọ!');
     } catch (err) {
-      toast.error('❌ Lỗi khi xóa nhà trọ');
+      toast.error('Lỗi khi xóa nhà trọ');
       console.error(err);
     } finally {
       setLoadingHouse(false);
@@ -138,17 +138,20 @@ function ManageBoardingHouse() {
     return parsed;
   };
 
-  const inputClass = "w-full border border-gray-300 rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition";
-  const labelClass = "block text-sm font-medium text-gray-700 mb-1";
-  const sectionClass = "bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6";
-
   return (
-    <div className="max-w-4xl mx-auto mt-4">
-      <div className={sectionClass}>
-        <h3 className="text-xl font-bold text-gray-800 mb-4 border-b pb-2">Chọn nhà trọ cần quản lý</h3>
-        <select 
-          className={inputClass} 
-          onChange={e => setSelectedHouseId(e.target.value)} 
+    <div className="max-w-5xl mx-auto">
+      <h2 className="page-title">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+        </svg>
+        Quản lý & Cấu hình
+      </h2>
+
+      <div className="section-card">
+        <label className="form-label text-lg">Chọn nhà trọ cần quản lý</label>
+        <select
+          className="form-input text-lg py-3"
+          onChange={e => setSelectedHouseId(e.target.value)}
           value={selectedHouseId}
         >
           <option value="">-- Chọn nhà trọ --</option>
@@ -158,52 +161,61 @@ function ManageBoardingHouse() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {selectedHouseId && (
-          <div className={sectionClass}>
-            <h5 className="text-lg font-bold text-blue-700 mb-4">Sửa thông tin nhà trọ</h5>
-            <div className="space-y-3">
-              <div>
-                <label className={labelClass}>Tên nhà trọ</label>
-                <input className={inputClass} value={houseForm.tenNhaTro} onChange={e => setHouseForm({ ...houseForm, tenNhaTro: e.target.value })} />
+          <div className="section-card animate-fade-in h-fit">
+            <div className="flex items-center gap-2 mb-4 border-b border-gray-100 pb-2">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 text-indigo-600">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Z" />
+              </svg>
+              <h5 className="text-lg font-bold text-gray-800">Sửa thông tin nhà trọ</h5>
+            </div>
+
+            <div className="space-y-4">
+              <div className="form-group">
+                <label className="form-label">Tên nhà trọ</label>
+                <input className="form-input" value={houseForm.tenNhaTro} onChange={e => setHouseForm({ ...houseForm, tenNhaTro: e.target.value })} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelClass}>Tiền rác</label>
-                  <input className={inputClass} value={formatCurrency(houseForm.phiRac)} onChange={e => setHouseForm({ ...houseForm, phiRac: unformatCurrency(e.target.value) })} />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="form-group">
+                  <label className="form-label">Tiền rác</label>
+                  <input className="form-input" value={formatCurrency(houseForm.phiRac)} onChange={e => setHouseForm({ ...houseForm, phiRac: unformatCurrency(e.target.value) })} />
                 </div>
-                <div>
-                  <label className={labelClass}>Internet</label>
-                  <input className={inputClass} value={formatCurrency(houseForm.phiInternet)} onChange={e => setHouseForm({ ...houseForm, phiInternet: unformatCurrency(e.target.value) })} />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelClass}>Giá điện</label>
-                  <input className={inputClass} value={formatCurrency(houseForm.giaDien)} onChange={e => setHouseForm({ ...houseForm, giaDien: unformatCurrency(e.target.value) })} />
-                </div>
-                <div>
-                  <label className={labelClass}>Giá nước</label>
-                  <input className={inputClass} value={formatCurrency(houseForm.giaNuoc)} onChange={e => setHouseForm({ ...houseForm, giaNuoc: unformatCurrency(e.target.value) })} />
+                <div className="form-group">
+                  <label className="form-label">Internet</label>
+                  <input className="form-input" value={formatCurrency(houseForm.phiInternet)} onChange={e => setHouseForm({ ...houseForm, phiInternet: unformatCurrency(e.target.value) })} />
                 </div>
               </div>
-              <div>
-                <label className={labelClass}>Ngày chốt số</label>
-                <input className={inputClass} type="number" value={houseForm.ngayTinhTien} onChange={e => setHouseForm({ ...houseForm, ngayTinhTien: e.target.value })} />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="form-group">
+                  <label className="form-label">Giá điện</label>
+                  <input className="form-input" value={formatCurrency(houseForm.giaDien)} onChange={e => setHouseForm({ ...houseForm, giaDien: unformatCurrency(e.target.value) })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Giá nước</label>
+                  <input className="form-input" value={formatCurrency(houseForm.giaNuoc)} onChange={e => setHouseForm({ ...houseForm, giaNuoc: unformatCurrency(e.target.value) })} />
+                </div>
               </div>
-              
-              <div className="flex gap-2 mt-4">
-                <button 
-                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded transition" 
-                  onClick={handleUpdateHouse} 
+              <div className="form-group">
+                <label className="form-label">Ngày chốt số</label>
+                <input className="form-input" type="number" value={houseForm.ngayTinhTien} onChange={e => setHouseForm({ ...houseForm, ngayTinhTien: e.target.value })} />
+              </div>
+
+              <div className="flex flex-col gap-3 mt-6 pt-4 border-t border-gray-100">
+                <button
+                  className="btn btn-primary w-full"
+                  onClick={handleUpdateHouse}
                   disabled={loadingHouse}
                 >
-                  {loadingHouse ? "Lưu..." : "Lưu Thay Đổi"}
+                  {loadingHouse ? "Đang lưu..." : "Lưu Thay Đổi"}
                 </button>
-                <button 
-                  className="px-3 bg-red-100 hover:bg-red-200 text-red-700 rounded transition border border-red-300" 
-                  onClick={handleDeleteHouse} 
+                <button
+                  className="btn btn-danger w-full"
+                  onClick={handleDeleteHouse}
                   disabled={loadingHouse}
                   title="Xóa nhà trọ"
                 >
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                  </svg>
                   Xoá Nhà Trọ
                 </button>
               </div>
@@ -212,14 +224,20 @@ function ManageBoardingHouse() {
         )}
 
         {rooms.length > 0 && (
-          <div className={sectionClass}>
-            <h5 className="text-lg font-bold text-green-700 mb-4">Sửa thông tin phòng</h5>
-            <select 
-              className={`${inputClass} mb-4`} 
-              onChange={e => handleSelectRoom(e.target.value)} 
+          <div className="section-card animate-fade-in h-fit">
+            <div className="flex items-center gap-2 mb-4 border-b border-gray-100 pb-2">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 text-emerald-600">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 21v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21m0 0h4.5V3.545M12.75 21h7.5V10.75M2.25 21h1.5m18 0h-18M2.25 9l4.5-1.636M18.75 3l-1.5.545m0 6.205 3 1m1.5.5-1.5-.5M6.75 7.364V3h-3v18m3-13.636 10.5-3.819" />
+              </svg>
+              <h5 className="text-lg font-bold text-gray-800">Sửa thông tin phòng</h5>
+            </div>
+
+            <select
+              className="form-input mb-4 bg-gray-50"
+              onChange={e => handleSelectRoom(e.target.value)}
               value={selectedRoomId}
             >
-              <option value="">-- Chọn phòng --</option>
+              <option value="">-- Chọn phòng để sửa --</option>
               {[...rooms]
                 .sort((a, b) => getSortKey(a.soPhong) - getSortKey(b.soPhong))
                 .map(r => (
@@ -230,43 +248,45 @@ function ManageBoardingHouse() {
             </select>
 
             {selectedRoomId && (
-              <div className="space-y-3 animate-fade-in">
-                <div>
-                  <label className={labelClass}>Giá phòng (VND)</label>
+              <div className="space-y-4 animate-fade-in">
+                <div className="form-group">
+                  <label className="form-label">Giá phòng (VND)</label>
                   <input
-                    className={inputClass}
+                    className="form-input font-bold text-gray-800"
                     value={formatCurrency(roomForm.giaPhong)}
                     onChange={e => setRoomForm({ ...roomForm, giaPhong: unformatCurrency(e.target.value) })}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelClass}>Chỉ số Điện</label>
-                    <input type="number" className={inputClass} value={roomForm.chiSoDienCu} onChange={e => setRoomForm({ ...roomForm, chiSoDienCu: e.target.value })} />
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="form-group">
+                    <label className="form-label">Chỉ số Điện</label>
+                    <input type="number" className="form-input" value={roomForm.chiSoDienCu} onChange={e => setRoomForm({ ...roomForm, chiSoDienCu: e.target.value })} />
                   </div>
-                  <div>
-                    <label className={labelClass}>Chỉ số Nước</label>
-                    <input type="number" className={inputClass} value={roomForm.chiSoNuocCu} onChange={e => setRoomForm({ ...roomForm, chiSoNuocCu: e.target.value })} />
+                  <div className="form-group">
+                    <label className="form-label">Chỉ số Nước</label>
+                    <input type="number" className="form-input" value={roomForm.chiSoNuocCu} onChange={e => setRoomForm({ ...roomForm, chiSoNuocCu: e.target.value })} />
                   </div>
                 </div>
-                <div className="flex items-center mt-2">
+
+                <div className="form-checkbox-wrapper p-3 bg-gray-50 rounded-lg border border-gray-200">
                   <input
                     type="checkbox"
-                    className="w-4 h-4 text-green-600 rounded focus:ring-green-500 border-gray-300"
+                    className="w-5 h-5 text-emerald-600 rounded focus:ring-emerald-500 border-gray-300"
                     id="noInternet"
                     checked={roomForm.khongInternet}
                     onChange={() => setRoomForm({ ...roomForm, khongInternet: !roomForm.khongInternet })}
                   />
-                  <label className="ml-2 text-sm text-gray-700 cursor-pointer" htmlFor="noInternet">
+                  <label className="ml-2 text-sm text-gray-700 cursor-pointer font-medium" htmlFor="noInternet">
                     Không sử dụng Internet
                   </label>
                 </div>
-                <button 
-                  className="w-full mt-4 bg-green-600 hover:bg-green-700 text-white py-2 rounded transition" 
-                  onClick={handleUpdateRoom} 
+
+                <button
+                  className="btn btn-success w-full mt-4"
+                  onClick={handleUpdateRoom}
                   disabled={loadingRoom}
                 >
-                  {loadingRoom ? "Lưu..." : "Cập Nhật Phòng"}
+                  {loadingRoom ? "Đang lưu..." : "Cập Nhật Phòng"}
                 </button>
               </div>
             )}

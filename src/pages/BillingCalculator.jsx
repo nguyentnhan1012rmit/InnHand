@@ -73,21 +73,20 @@ function BillingCalculator() {
     const nuocMoi = parseFloat(chiSoNuocMoi);
 
     if (isNaN(dienMoi) || isNaN(nuocMoi)) {
-      toast.warning("Vui lòng nhập chỉ số điện/nước hợp lệ!");
+      toast.warning("Vui lòng nhập chỉ số điện/nước hợp lệ");
       return;
     }
 
-    // ĐÃ SỬA LỖI Ở DÒNG DƯỚI NÀY (ybMoi -> dienMoi)
     const soDien = dienMoi - dienCu;
     const soNuoc = nuocMoi - nuocCu;
 
     if (soDien < 0 || soNuoc < 0) {
-      toast.error("Chỉ số mới không được nhỏ hơn chỉ số cũ!");
+      toast.error("Chỉ số mới không được nhỏ hơn chỉ số cũ");
       return;
     }
 
     if (hasAdjustment && !adjustmentNote.trim()) {
-      toast.warning("Vui lòng nhập lý do điều chỉnh!");
+      toast.warning("Vui lòng nhập lý do điều chỉnh");
       return;
     }
 
@@ -117,7 +116,7 @@ function BillingCalculator() {
 
   const handleLuuHoaDon = async () => {
     if (!tongTien) {
-      toast.warning("Vui lòng tính tiền trước khi lưu!");
+      toast.warning("Vui lòng tính tiền trước khi lưu");
       return;
     }
 
@@ -148,7 +147,7 @@ function BillingCalculator() {
         chiSoNuocCu: parseFloat(chiSoNuocMoi),
       });
 
-      toast.success("✅ Đã lưu hóa đơn và cập nhật chỉ số mới!");
+      toast.success("Đã lưu hóa đơn và cập nhật chỉ số mới");
       setTongTien(null);
       // Reset input để nhập phòng tiếp theo
       setChiSoDienMoi("");
@@ -156,34 +155,39 @@ function BillingCalculator() {
       setSelectedRoom(null);
     } catch (err) {
       console.error(err);
-      toast.error("❌ Lỗi khi lưu hóa đơn.");
+      toast.error("Lỗi khi lưu hóa đơn");
     }
   };
 
-  const inputClass = "w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition";
-  const labelClass = "block text-sm font-medium text-gray-700 mb-1";
-
   return (
-    <div className="max-w-4xl mx-auto p-6 bg-white shadow-lg rounded-xl mt-6">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b pb-4">💰 Tính tiền phòng</h2>
+    <div className="section-card max-w-4xl mx-auto">
+      <h2 className="page-title">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+        Tính tiền phòng
+      </h2>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-        <div>
-          <label className={labelClass}>Chọn tháng & năm</label>
-          <DatePicker
-            selected={selectedDate}
-            onChange={(date) => setSelectedDate(date)}
-            dateFormat="MM/yyyy"
-            showMonthYearPicker
-            showFullMonthYearPicker
-            className={inputClass}
-          />
+        <div className="form-group">
+          <label className="form-label">Chọn tháng & năm</label>
+          <div className="relative">
+            <DatePicker
+              selected={selectedDate}
+              onChange={(date) => setSelectedDate(date)}
+              dateFormat="MM/yyyy"
+              showMonthYearPicker
+              showFullMonthYearPicker
+              className="form-input"
+              wrapperClassName="w-full"
+            />
+          </div>
         </div>
 
-        <div>
-          <label className={labelClass}>Chọn nhà trọ</label>
+        <div className="form-group">
+          <label className="form-label">Chọn nhà trọ</label>
           <select
-            className={inputClass}
+            className="form-input"
             value={selectedHouseId}
             onChange={(e) => {
               setSelectedHouseId(e.target.value);
@@ -200,10 +204,10 @@ function BillingCalculator() {
       </div>
 
       {selectedHouseId && (
-        <div className="mb-6">
-          <label className={labelClass}>Chọn phòng cần tính</label>
+        <div className="form-group mb-6">
+          <label className="form-label">Chọn phòng cần tính</label>
           <select
-            className={inputClass}
+            className="form-input"
             value={selectedRoom?.id || ""}
             onChange={(e) => {
               const room = rooms.find((r) => r.id === e.target.value);
@@ -230,30 +234,40 @@ function BillingCalculator() {
       )}
 
       {selectedRoom && (
-        <div className="animate-fade-in-up">
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6 text-sm text-blue-800 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <p><strong>🏠 Giá thuê:</strong> {formatCurrency(selectedRoom.giaPhong)} VND</p>
-            <p><strong>⚡ Điện cũ:</strong> {selectedRoom.chiSoDienCu} kWh</p>
-            <p><strong>💧 Nước cũ:</strong> {selectedRoom.chiSoNuocCu} m³</p>
+        <div className="animate-fade-in">
+          {/* Current Info Card */}
+          <div className="bg-indigo-50 border border-indigo-100 rounded-lg p-5 mb-6 text-sm text-indigo-900 grid grid-cols-1 md:grid-cols-3 gap-4 shadow-sm">
+            <div className="flex flex-col">
+              <span className="text-indigo-500 text-xs uppercase font-bold tracking-wider">Giá thuê</span>
+              <span className="text-lg font-bold">{formatCurrency(selectedRoom.giaPhong)} đ</span>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-indigo-500 text-xs uppercase font-bold tracking-wider">Điện cũ</span>
+              <span className="text-lg font-bold">{selectedRoom.chiSoDienCu} kWh</span>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-indigo-500 text-xs uppercase font-bold tracking-wider">Nước cũ</span>
+              <span className="text-lg font-bold">{selectedRoom.chiSoNuocCu} m³</span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
-            <div>
-              <label className={labelClass}>Chỉ số điện mới</label>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div className="form-group">
+              <label className="form-label">Chỉ số điện mới</label>
               <input
                 type="number"
-                className={inputClass}
+                className="form-input"
                 value={chiSoDienMoi}
                 onChange={(e) => setChiSoDienMoi(e.target.value)}
                 min="0"
                 placeholder="Nhập số điện mới..."
               />
             </div>
-            <div>
-              <label className={labelClass}>Chỉ số nước mới</label>
+            <div className="form-group">
+              <label className="form-label">Chỉ số nước mới</label>
               <input
                 type="number"
-                className={inputClass}
+                className="form-input"
                 value={chiSoNuocMoi}
                 onChange={(e) => setChiSoNuocMoi(e.target.value)}
                 min="0"
@@ -262,11 +276,11 @@ function BillingCalculator() {
             </div>
           </div>
 
-          <div className="bg-gray-50 p-4 rounded-lg mb-6 border border-gray-200">
-            <div className="flex items-center mb-3">
+          <div className="bg-white p-4 rounded-lg mb-6 border border-gray-200 shadow-sm">
+            <div className="form-checkbox-wrapper mb-3">
               <input
                 type="checkbox"
-                className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 border-gray-300"
+                className="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 border-gray-300"
                 id="adjustmentCheck"
                 checked={hasAdjustment}
                 onChange={() => {
@@ -278,28 +292,28 @@ function BillingCalculator() {
                   }
                 }}
               />
-              <label className="ml-2 text-sm font-medium text-gray-700" htmlFor="adjustmentCheck">
-                Có điều chỉnh thêm/bớt tiền? (Giảm giá, phạt,...)
+              <label className="text-sm font-medium text-gray-700 ml-2" htmlFor="adjustmentCheck">
+                Điều chỉnh thêm/bớt tiền (Giảm giá, phạt...)
               </label>
             </div>
 
             {hasAdjustment && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className={labelClass}>Lý do điều chỉnh</label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 animate-fade-in">
+                <div className="form-group">
+                  <label className="form-label">Lý do</label>
                   <input
                     type="text"
-                    className={inputClass}
+                    className="form-input"
                     value={adjustmentNote}
                     onChange={(e) => setAdjustmentNote(e.target.value)}
                     placeholder="VD: Giảm tiền tết"
                   />
                 </div>
-                <div>
-                  <label className={labelClass}>Số tiền (VND)</label>
+                <div className="form-group">
+                  <label className="form-label">Số tiền (VND)</label>
                   <input
                     type="text"
-                    className={inputClass}
+                    className="form-input"
                     value={adjustmentAmountFormatted}
                     onChange={(e) => handleFormattedInputChange(e.target.value)}
                     onBlur={() => setAdjustmentAmountFormatted(formatCurrency(adjustmentAmount))}
@@ -311,45 +325,61 @@ function BillingCalculator() {
           </div>
 
           <button
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg shadow transition duration-200"
+            className="btn btn-primary w-full py-3 text-base font-semibold shadow-lg mb-8"
             onClick={tinhTien}
           >
-            🧮 Tính tiền ngay
+            Tính tiền ngay
           </button>
         </div>
       )}
 
       {tongTien && (
-        <div className="mt-8 border-t-2 border-dashed border-gray-300 pt-6">
-          <div className="bg-green-50 border border-green-200 rounded-xl p-6 shadow-sm">
-            <h5 className="text-xl font-bold text-green-800 text-center mb-4 border-b border-green-200 pb-2">
-              HÓA ĐƠN THÁNG {thang}/{nam}
+        <div className="border-t-2 border-dashed border-gray-300 pt-6 animate-fade-in-up">
+          <div className="bg-gray-50 border border-gray-200 rounded-xl p-6 shadow-sm relative overflow-hidden">
+            {/* Decorative Receipt jagged edge - optional */}
+            <h5 className="text-xl font-bold text-gray-800 text-center mb-6 pb-2 border-b border-gray-300 tracking-tight">
+              HÓA ĐƠN TẠM TÍNH {thang}/{nam}
             </h5>
-            <div className="space-y-2 text-gray-700">
-              <div className="flex justify-between"><span>Tiền phòng:</span> <span>{formatCurrency(tongTien.tienPhong)} đ</span></div>
-              <div className="flex justify-between"><span>Tiền rác:</span> <span>{formatCurrency(tongTien.tienRac)} đ</span></div>
-              <div className="flex justify-between"><span>Tiền Internet:</span> <span>{formatCurrency(tongTien.tienInternet)} đ</span></div>
-              <div className="flex justify-between"><span>Tiền điện:</span> <span>{formatCurrency(tongTien.tienDien)} đ</span></div>
-              <div className="flex justify-between"><span>Tiền nước:</span> <span>{formatCurrency(tongTien.tienNuoc)} đ</span></div>
-              
+            <div className="space-y-3 text-sm text-gray-700">
+              <div className="flex justify-between border-b border-gray-200 pb-2 border-dashed">
+                <span>Tiền phòng</span>
+                <span className="font-medium">{formatCurrency(tongTien.tienPhong)} đ</span>
+              </div>
+              <div className="flex justify-between border-b border-gray-200 pb-2 border-dashed">
+                <span>Tiền rác</span>
+                <span className="font-medium">{formatCurrency(tongTien.tienRac)} đ</span>
+              </div>
+              <div className="flex justify-between border-b border-gray-200 pb-2 border-dashed">
+                <span>Tiền Internet</span>
+                <span className="font-medium">{formatCurrency(tongTien.tienInternet)} đ</span>
+              </div>
+              <div className="flex justify-between border-b border-gray-200 pb-2 border-dashed">
+                <span>Tiền điện</span>
+                <span className="font-medium">{formatCurrency(tongTien.tienDien)} đ</span>
+              </div>
+              <div className="flex justify-between border-b border-gray-200 pb-2 border-dashed">
+                <span>Tiền nước</span>
+                <span className="font-medium">{formatCurrency(tongTien.tienNuoc)} đ</span>
+              </div>
+
               {tongTien.adjustmentAmount !== 0 && (
-                <div className="flex justify-between text-orange-600 font-medium">
-                  <span>Điều chỉnh ({tongTien.adjustmentNote}):</span>
+                <div className={`flex justify-between font-medium ${tongTien.adjustmentAmount > 0 ? "text-orange-600" : "text-emerald-600"}`}>
+                  <span>Điều chỉnh ({tongTien.adjustmentNote})</span>
                   <span>{formatCurrency(tongTien.adjustmentAmount)} đ</span>
                 </div>
               )}
-              
-              <div className="border-t border-gray-300 my-2 pt-2 flex justify-between items-center text-xl font-bold text-red-600">
-                <span>TỔNG CỘNG:</span>
-                <span>{formatCurrency(tongTien.tong)} VND</span>
+
+              <div className="mt-4 pt-2 flex justify-between items-center text-xl font-bold text-indigo-700 bg-indigo-50 p-3 rounded-lg border border-indigo-100">
+                <span>TỔNG CỘNG</span>
+                <span>{formatCurrency(tongTien.tong)} đ</span>
               </div>
             </div>
-            
+
             <button
-              className="mt-6 w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition duration-200"
+              className="btn btn-success w-full py-3 mt-6 text-base font-semibold shadow-md"
               onClick={handleLuuHoaDon}
             >
-              💾 Lưu & Cập nhật chỉ số
+              Lưu & Cập nhật chỉ số
             </button>
           </div>
         </div>

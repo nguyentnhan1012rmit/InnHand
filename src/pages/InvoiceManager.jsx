@@ -4,7 +4,6 @@ import { collection, getDocs } from "firebase/firestore";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import * as XLSX from "xlsx";
-// import { saveAs } from "file-saver"; // Đã bỏ dòng này vì dùng XLSX.writeFile tiện hơn
 import { formatCurrency } from "../utils/formatters";
 
 // Import components
@@ -84,24 +83,24 @@ function InvoiceManager() {
       sortableItems.sort((a, b) => {
         let aValue, bValue;
         switch (sortConfig.key) {
-          case 'time': 
+          case 'time':
             aValue = a.nam * 100 + a.thang;
             bValue = b.nam * 100 + b.thang;
             break;
-          case 'house': 
+          case 'house':
             aValue = (houses.find(h => h.id === a.houseId)?.tenNhaTro || "").toLowerCase();
             bValue = (houses.find(h => h.id === b.houseId)?.tenNhaTro || "").toLowerCase();
             break;
-          case 'room': 
+          case 'room':
             const getNum = (str) => parseInt(str.toString().replace(/\D/g, '')) || 0;
             aValue = getNum(a.soPhong);
             bValue = getNum(b.soPhong);
             break;
-          case 'adjustmentAmount': 
-             aValue = a.adjustmentAmount || 0;
-             bValue = b.adjustmentAmount || 0;
-             break;
-          default: 
+          case 'adjustmentAmount':
+            aValue = a.adjustmentAmount || 0;
+            bValue = b.adjustmentAmount || 0;
+            break;
+          default:
             aValue = a[sortConfig.key] || 0;
             bValue = b[sortConfig.key] || 0;
         }
@@ -117,20 +116,20 @@ function InvoiceManager() {
   const SortIcon = ({ column }) => {
     if (sortConfig.key !== column) {
       return (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 text-gray-300 ml-1">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-3.5 h-3.5 text-gray-300 ml-1">
           <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 15 12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" />
         </svg>
       );
     }
     if (sortConfig.direction === 'asc') {
       return (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-blue-600 ml-1">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-indigo-600 ml-1">
           <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5" />
         </svg>
       );
     }
     return (
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-blue-600 ml-1">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-indigo-600 ml-1">
         <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
       </svg>
     );
@@ -146,14 +145,11 @@ function InvoiceManager() {
     return house ? house.tenNhaTro : "";
   };
 
-  // --- [FIX] XUẤT EXCEL CHUẨN ---
   const exportToExcel = () => {
     const house = houses.find((h) => h.id === selectedHouseId);
     const houseNameStr = house ? house.tenNhaTro : "Tat_ca";
 
-    // Map dữ liệu theo thứ tự cột mong muốn
     const data = sortedBills.map((b) => {
-      // Ép kiểu Number để Excel hiểu là số (căn phải) thay vì text
       return {
         "Ngày & Tháng": `${b.thang}/${b.nam}`,
         "Nhà trọ": getHouseName(b.houseId),
@@ -162,70 +158,68 @@ function InvoiceManager() {
         "Điện": Number(b.tienDien) || 0,
         "Nước": Number(b.tienNuoc) || 0,
         "Internet": Number(b.tienInternet) || 0,
-        "Điều chỉnh": Number(b.adjustmentAmount) || 0, // Chỉ lấy số tiền
-        "Tổng cộng": Number(b.tongTien) || 0,          // Tổng cộng nằm trước ghi chú
-        "Ghi chú": b.adjustmentNote || "",             // Ghi chú nằm cuối cùng
+        "Điều chỉnh": Number(b.adjustmentAmount) || 0,
+        "Tổng cộng": Number(b.tongTien) || 0,
+        "Ghi chú": b.adjustmentNote || "",
       };
     });
 
     const worksheet = XLSX.utils.json_to_sheet(data);
-    
-    // Cấu hình độ rộng cột (wch = width characters)
-    // Đặt rộng ra để tiêu đề KHÔNG bị xuống dòng
+
     const wscols = [
-        { wch: 15 }, // Ngày & Tháng
-        { wch: 20 }, // Nhà trọ
-        { wch: 10 }, // Phòng
-        { wch: 15 }, // Tiền phòng
-        { wch: 15 }, // Điện
-        { wch: 15 }, // Nước
-        { wch: 15 }, // Internet
-        { wch: 15 }, // Điều chỉnh
-        { wch: 20 }, // Tổng cộng
-        { wch: 40 }, // Ghi chú (để rộng nhất)
+      { wch: 15 },
+      { wch: 20 },
+      { wch: 10 },
+      { wch: 15 },
+      { wch: 15 },
+      { wch: 15 },
+      { wch: 15 },
+      { wch: 15 },
+      { wch: 20 },
+      { wch: 40 },
     ];
     worksheet['!cols'] = wscols;
 
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Hóa đơn");
-    
-    // Xuất file trực tiếp (không cần file-saver saveAs)
+
     XLSX.writeFile(workbook, `Hoa_don_${houseNameStr}_${selectedMonth}_${selectedYear}.xlsx`);
   };
 
   const totalRevenue = sortedBills.reduce((sum, b) => sum + (b.tongTien || 0), 0);
 
-  const inputClass = "w-full border border-gray-300 rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition";
-  const labelClass = "block text-sm font-medium text-gray-700 mb-1";
+  // --- STYLES CĂN CHỈNH BẢNG (COMPACT) ---
+  // Giảm padding từ px-6 xuống px-3 để bảng gọn hơn
+  const thBase = "px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition select-none group whitespace-nowrap align-middle";
+  const tdBase = "px-3 py-3 whitespace-nowrap text-sm text-gray-900 align-middle";
 
-  // --- STYLES CĂN CHỈNH ---
-  // Style chung cho Header: align-middle để căn dọc
-  const thBase = "px-4 py-3 text-xs font-bold text-gray-600 uppercase tracking-wider bg-gray-100 border-b cursor-pointer hover:bg-gray-200 transition select-none align-middle";
-  
-  // Header Căn Giữa (Center) - dùng flex để căn icon và text
+  // Các biến thể căn lề
   const thCenter = `${thBase} text-center`;
-  const divCenter = "flex items-center justify-center gap-1"; // Wrapper cho nội dung header
-
-  // Header Căn Trái (Left)
   const thLeft = `${thBase} text-left`;
-  const divLeft = "flex items-center justify-start gap-1"; // Wrapper cho nội dung header
 
-  // Style cho ô dữ liệu (Body): align-middle để căn dọc
-  const tdBase = "px-4 py-3 whitespace-nowrap text-sm text-gray-700 border-b align-middle";
   const tdCenter = `${tdBase} text-center`;
   const tdLeft = `${tdBase} text-left`;
 
+  // Wrapper cho nội dung header để căn icon sort
+  const divCenter = "flex items-center justify-center gap-1";
+  const divLeft = "flex items-center justify-start gap-1";
+
   return (
-    <div className="max-w-7xl mx-auto p-4 mt-6">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b pb-4">Quản lý hóa đơn</h2>
+    <div className="max-w-7xl mx-auto">
+      <h2 className="page-title">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+        </svg>
+        Quản lý hóa đơn
+      </h2>
 
       {/* Bộ lọc */}
-      <div className="bg-white p-5 rounded-lg shadow-sm border border-gray-200 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 align-items-end">
-          <div>
-            <label className={labelClass}>Lọc theo Nhà trọ</label>
+      <div className="section-card">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+          <div className="form-group mb-0">
+            <label className="form-label">Lọc theo Nhà trọ</label>
             <select
-              className={inputClass}
+              className="form-input"
               value={selectedHouseId}
               onChange={(e) => setSelectedHouseId(e.target.value)}
             >
@@ -236,8 +230,8 @@ function InvoiceManager() {
             </select>
           </div>
 
-          <div>
-            <label className={labelClass}>Chọn tháng & năm</label>
+          <div className="form-group mb-0">
+            <label className="form-label">Chọn tháng & năm</label>
             <div className="w-full">
               <DatePicker
                 selected={filterDate}
@@ -249,15 +243,15 @@ function InvoiceManager() {
                 dateFormat="MM/yyyy"
                 showMonthYearPicker
                 showFullMonthYearPicker
-                className={inputClass}
+                className="form-input w-full"
                 wrapperClassName="w-full"
               />
             </div>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3 pb-0.5">
             <button
-              className="w-full bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded transition flex items-center justify-center gap-2"
+              className="btn btn-success w-full"
               onClick={exportToExcel}
               disabled={sortedBills.length === 0}
             >
@@ -275,103 +269,109 @@ function InvoiceManager() {
       </div>
 
       {sortedBills.length > 0 ? (
-        <div className="bg-white shadow-md rounded-lg overflow-hidden border border-gray-200">
+        <div className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead>
+            <table className="min-w-full divide-y divide-gray-200 table-fixed">
+              <thead className="bg-gray-50">
                 <tr>
-                  {/* NGÀY & THÁNG: Căn Giữa */}
-                  <th className={thCenter} onClick={() => requestSort('time')}>
-                    <div className={divCenter}>NGÀY & THÁNG <SortIcon column="time" /></div>
+                  {/* Ngày: Căn giữa */}
+                  <th className={`${thCenter} w-24`} onClick={() => requestSort('time')}>
+                    <div className={divCenter}>Ngày <SortIcon column="time" /></div>
                   </th>
 
-                  {/* NHÀ TRỌ: Căn Trái */}
-                  <th className={thLeft} onClick={() => requestSort('house')}>
-                    <div className={divLeft}>NHÀ TRỌ <SortIcon column="house" /></div>
+                  {/* Nhà trọ: Căn trái */}
+                  <th className={`${thLeft} w-32`} onClick={() => requestSort('house')}>
+                    <div className={divLeft}>Nhà trọ <SortIcon column="house" /></div>
                   </th>
 
-                  {/* PHÒNG: Căn Giữa */}
-                  <th className={thCenter} onClick={() => requestSort('room')}>
-                    <div className={divCenter}>PHÒNG <SortIcon column="room" /></div>
+                  {/* Phòng: Căn giữa */}
+                  <th className={`${thCenter} w-20`} onClick={() => requestSort('room')}>
+                    <div className={divCenter}>Phòng <SortIcon column="room" /></div>
                   </th>
 
-                  {/* CÁC CỘT TIỀN: Căn Trái (Theo yêu cầu) */}
+                  {/* Các cột tiền: Căn trái */}
                   <th className={thLeft} onClick={() => requestSort('tienPhong')}>
-                    <div className={divLeft}>TIỀN PHÒNG <SortIcon column="tienPhong" /></div>
+                    <div className={divLeft}>Tiền phòng <SortIcon column="tienPhong" /></div>
                   </th>
                   <th className={thLeft} onClick={() => requestSort('tienDien')}>
-                    <div className={divLeft}>ĐIỆN <SortIcon column="tienDien" /></div>
+                    <div className={divLeft}>Điện <SortIcon column="tienDien" /></div>
                   </th>
                   <th className={thLeft} onClick={() => requestSort('tienNuoc')}>
-                    <div className={divLeft}>NƯỚC <SortIcon column="tienNuoc" /></div>
+                    <div className={divLeft}>Nước <SortIcon column="tienNuoc" /></div>
                   </th>
                   <th className={thLeft} onClick={() => requestSort('tienInternet')}>
-                    <div className={divLeft}>INTERNET <SortIcon column="tienInternet" /></div>
+                    <div className={divLeft}>Internet <SortIcon column="tienInternet" /></div>
                   </th>
                   <th className={thLeft} onClick={() => requestSort('adjustmentAmount')}>
-                    <div className={divLeft}>ĐIỀU CHỈNH <SortIcon column="adjustmentAmount" /></div>
+                    <div className={divLeft}>Điều chỉnh <SortIcon column="adjustmentAmount" /></div>
                   </th>
                   <th className={thLeft} onClick={() => requestSort('tongTien')}>
-                    <div className={divLeft}>TỔNG CỘNG <SortIcon column="tongTien" /></div>
+                    <div className={divLeft}>Tổng cộng <SortIcon column="tongTien" /></div>
                   </th>
 
-                  {/* THAO TÁC: Căn Giữa */}
-                  <th className={`${thBase} text-center`}>THAO TÁC</th>
+                  {/* Cột thao tác: Căn giữa, nhỏ gọn */}
+                  <th className="px-3 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider w-14 whitespace-nowrap">
+                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {sortedBills.map((bill) => (
-                  <tr key={bill.id} className="hover:bg-gray-50 transition">
+                  <tr key={bill.id} className="hover:bg-gray-50 transition duration-150">
                     <td className={tdCenter}>{bill.thang}/{bill.nam}</td>
-                    <td className={tdLeft}>{getHouseName(bill.houseId)}</td>
-                    <td className={tdCenter}><span className="font-bold text-blue-600">{bill.soPhong}</span></td>
-                    
+                    <td className={`${tdLeft} truncate`} title={getHouseName(bill.houseId)}>{getHouseName(bill.houseId)}</td>
+                    <td className={tdCenter}>
+                      <span className="font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded text-xs">
+                        {bill.soPhong}
+                      </span>
+                    </td>
+
                     <td className={tdLeft}>{formatCurrency(bill.tienPhong)}</td>
                     <td className={tdLeft}>{formatCurrency(bill.tienDien)}</td>
                     <td className={tdLeft}>{formatCurrency(bill.tienNuoc)}</td>
                     <td className={tdLeft}>{formatCurrency(bill.tienInternet)}</td>
-                    
+
                     <td className={tdLeft}>
                       <div className="flex flex-col items-start">
                         {bill.adjustmentAmount !== 0 ? (
-                          <span className={bill.adjustmentAmount > 0 ? "text-orange-600 font-medium" : "text-green-600 font-medium"}>
-                             {formatCurrency(bill.adjustmentAmount)}
+                          <span className={bill.adjustmentAmount > 0 ? "text-orange-600 font-medium" : "text-emerald-600 font-medium"}>
+                            {formatCurrency(bill.adjustmentAmount)}
                           </span>
                         ) : (
-                          <span className="text-gray-400">-</span>
+                          <span className="text-gray-300">-</span>
                         )}
                         {bill.adjustmentNote && (
-                          <span className="text-xs text-gray-500 italic max-w-[120px] truncate text-left" title={bill.adjustmentNote}>
+                          <span className="text-[10px] text-gray-400 italic max-w-[100px] truncate" title={bill.adjustmentNote}>
                             {bill.adjustmentNote}
                           </span>
                         )}
                       </div>
                     </td>
-                    
+
                     <td className={tdLeft}>
-                      <span className="font-bold text-red-600 text-base">{formatCurrency(bill.tongTien)}</span>
+                      <span className="font-bold text-gray-900">{formatCurrency(bill.tongTien)}</span>
                     </td>
-                    
-                    <td className={tdCenter}>
-                      <div className="flex justify-center">
-                        <ExportInvoiceAsImage bill={bill} houseDetails={getHouseDetails(bill.houseId)} />
-                      </div>
+
+                    <td className="px-3 py-3 whitespace-nowrap text-center text-sm font-medium">
+                      <ExportInvoiceAsImage bill={bill} houseDetails={getHouseDetails(bill.houseId)} />
                     </td>
                   </tr>
                 ))}
 
-                <tr className="bg-gray-100 font-bold">
-                  <td colSpan="8" className="px-4 py-3 text-right text-gray-700 uppercase align-middle">Tổng doanh thu:</td>
-                  <td className="px-4 py-3 text-red-600 text-lg align-middle text-left">{formatCurrency(totalRevenue)} đ</td>
-                  <td className="px-4 py-3"></td>
+                <tr className="bg-gray-50 border-t-2 border-gray-200">
+                  <td colSpan="8" className="px-3 py-3 text-right text-xs font-bold text-gray-700 uppercase">Tổng doanh thu:</td>
+                  <td className="px-3 py-3 whitespace-nowrap text-base font-bold text-indigo-700 text-left">{formatCurrency(totalRevenue)} đ</td>
+                  <td className="px-3 py-3"></td>
                 </tr>
               </tbody>
             </table>
           </div>
         </div>
       ) : (
-        <div className="text-center p-10 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-          <p className="text-gray-500 text-lg">Không có hóa đơn nào khớp với điều kiện lọc.</p>
+        <div className="text-center p-12 bg-white rounded-xl border border-dashed border-gray-300">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor" className="w-12 h-12 text-gray-300 mx-auto mb-4">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+          </svg>
+          <p className="text-gray-500">Không có hóa đơn nào khớp với điều kiện lọc.</p>
         </div>
       )}
     </div>

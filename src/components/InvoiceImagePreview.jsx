@@ -1,4 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
+import { formatCurrency } from "../utils/formatters";
+
+// ⚠️ Đảm bảo file qr.png có trong thư mục public
+const QR_CODE_SRC = "/qr.png";
 
 function InvoiceImagePreview({ bill, houseName }) {
   const {
@@ -19,86 +23,119 @@ function InvoiceImagePreview({ bill, houseName }) {
     chiSoNuocMoi,
   } = bill;
 
-  // Lấy đơn giá điện và nước từ houseName (chứa thông tin houseDetails)
   const giaDien = houseName ? houseName.giaDien : 0;
   const giaNuoc = houseName ? houseName.giaNuoc : 0;
   const tenNha = houseName ? houseName.tenNhaTro : "";
 
-  const format = (v) => {
-    return Number(v || 0).toLocaleString("vi-VN") + " đ";
-  };
+  // State xử lý lỗi ảnh QR
+  const [imgError, setImgError] = useState(false);
 
   return (
-    // Thêm bg-white và padding để khi chụp ảnh có nền trắng đẹp
-    <div id="hoa-don-preview" className="bg-white p-8 max-w-md mx-auto border border-gray-300 text-gray-800 font-sans">
-      <div className="text-center mb-6">
-        <h3 className="text-xl font-bold uppercase text-blue-800 mb-1">PHIẾU TÍNH TIỀN</h3>
-        <p className="text-sm text-gray-500">Tháng {thang}/{nam}</p>
+    // Container: Giảm padding xuống p-6 cho gọn, width 550px
+    <div id="hoa-don-preview" className="bg-white w-[550px] mx-auto p-6 font-sans text-gray-800 border border-gray-100 shadow-sm">
+
+      {/* 1. Header */}
+      <div className="text-center mb-4">
+        <h1 className="text-2xl font-bold text-blue-800 uppercase tracking-wide">PHIẾU TÍNH TIỀN</h1>
+        <p className="text-gray-500 font-medium text-xs mt-1">Tháng {thang} năm {nam}</p>
+        <div className="border-b border-dashed border-gray-300 w-2/3 mx-auto mt-3"></div>
       </div>
 
-      <div className="mb-4 text-sm border-b border-gray-200 pb-4">
-        <div className="flex justify-between mb-1">
-          <span className="font-semibold">Nhà trọ:</span>
-          <span>{tenNha}</span>
+      {/* 2. Box Thông Tin: 2 dòng thẳng hàng */}
+      <div className="bg-gray-50 rounded-lg p-4 mb-6">
+        <div className="flex justify-between items-center mb-2">
+          <span className="text-gray-500 font-semibold text-sm">Nhà trọ:</span>
+          <span className="text-gray-900 font-bold text-base">{tenNha}</span>
         </div>
-        <div className="flex justify-between">
-          <span className="font-semibold">Phòng số:</span>
-          <span className="font-bold text-lg">{soPhong}</span>
-        </div>
-      </div>
-
-      <table className="w-full text-sm mb-4">
-        <tbody className="divide-y divide-gray-100">
-          <tr className="h-8">
-            <td className="font-medium">1. Tiền phòng</td>
-            <td className="text-right font-bold">{format(tienPhong)}</td>
-          </tr>
-          <tr className="h-8">
-            <td className="font-medium">2. Tiền rác</td>
-            <td className="text-right">{format(tienRac)}</td>
-          </tr>
-          <tr className="h-8">
-            <td className="font-medium">3. Internet</td>
-            <td className="text-right">{format(tienInternet)}</td>
-          </tr>
-
-          <tr className="h-auto">
-            <td className="py-2 align-top">
-              <div className="font-medium">4. Điện ({giaDien?.toLocaleString()}đ)</div>
-              <div className="text-xs text-gray-500 pl-2">
-                Mới: {chiSoDienMoi} - Cũ: {chiSoDienCu}<br />
-                Dùng: {chiSoDienMoi - chiSoDienCu} kWh
-              </div>
-            </td>
-            <td className="text-right py-2 align-top">{format(tienDien)}</td>
-          </tr>
-
-          <tr className="h-auto">
-            <td className="py-2 align-top">
-              <div className="font-medium">5. Nước ({giaNuoc?.toLocaleString()}đ)</div>
-              <div className="text-xs text-gray-500 pl-2">
-                Mới: {chiSoNuocMoi} - Cũ: {chiSoNuocCu}<br />
-                Dùng: {chiSoNuocMoi - chiSoNuocCu} m³
-              </div>
-            </td>
-            <td className="text-right py-2 align-top">{format(tienNuoc)}</td>
-          </tr>
-
-          {adjustmentAmount !== 0 && (
-            <tr className="h-8 text-orange-600">
-              <td className="font-medium italic">6. Điều chỉnh giá: {adjustmentNote}</td>
-              <td className="text-right">{format(adjustmentAmount)}</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-
-      <div className="border-t-2 border-dashed border-gray-300 pt-3">
         <div className="flex justify-between items-center">
-          <span className="text-lg font-bold text-gray-800">TỔNG CỘNG:</span>
-          <span className="text-xl font-bold text-red-600">{format(tongTien)}</span>
+          <span className="text-gray-500 font-semibold text-sm">Phòng số:</span>
+          <span className="text-2xl font-bold text-blue-700">{soPhong}</span>
         </div>
       </div>
+
+      {/* 3. Bảng chi tiết: Giảm khoảng cách các dòng */}
+      <div className="space-y-3 mb-6 text-sm px-1">
+        {/* Tiền phòng */}
+        <div className="flex justify-between items-end border-b border-gray-100 pb-1">
+          <span className="font-medium text-gray-600">Tiền phòng</span>
+          <span className="font-bold text-gray-900 text-base">{formatCurrency(tienPhong)} đ</span>
+        </div>
+
+        {/* Dịch vụ cố định */}
+        <div className="flex justify-between items-end border-b border-gray-100 pb-1">
+          <span className="font-medium text-gray-600">Tiền rác</span>
+          <span className="font-medium text-gray-900">{formatCurrency(tienRac)} đ</span>
+        </div>
+        <div className="flex justify-between items-end border-b border-gray-100 pb-1">
+          <span className="font-medium text-gray-600">Tiền Internet</span>
+          <span className="font-medium text-gray-900">{formatCurrency(tienInternet)} đ</span>
+        </div>
+
+        {/* Điện - Căn trái sát lề */}
+        <div className="border-b border-gray-100 pb-2">
+          <div className="flex justify-between items-center mb-1">
+            <span className="font-medium text-gray-700">Tiền điện <span className="text-gray-400 font-normal text-xs">({formatCurrency(giaDien)}/kWh)</span></span>
+            <span className="font-medium text-gray-900">{formatCurrency(tienDien)} đ</span>
+          </div>
+          {/* Sát lề trái */}
+          <div className="text-left border-l-2 border-blue-200 pl-2 ml-0.5 text-xs text-gray-500">
+            <div>Mới: {chiSoDienMoi} - Cũ: {chiSoDienCu}</div>
+            <div className="text-blue-600 font-medium mt-0.5">Sử dụng: {chiSoDienMoi - chiSoDienCu} kWh</div>
+          </div>
+        </div>
+
+        {/* Nước - Căn trái sát lề */}
+        <div className="border-b border-gray-100 pb-2">
+          <div className="flex justify-between items-center mb-1">
+            <span className="font-medium text-gray-700">Tiền nước <span className="text-gray-400 font-normal text-xs">({formatCurrency(giaNuoc)}/m³)</span></span>
+            <span className="font-medium text-gray-900">{formatCurrency(tienNuoc)} đ</span>
+          </div>
+          {/* Sát lề trái */}
+          <div className="text-left border-l-2 border-blue-200 pl-2 ml-0.5 text-xs text-gray-500">
+            <div>Mới: {chiSoNuocMoi} - Cũ: {chiSoNuocCu}</div>
+            <div className="text-blue-600 font-medium mt-0.5">Sử dụng: {chiSoNuocMoi - chiSoNuocCu} m³</div>
+          </div>
+        </div>
+
+        {/* Điều chỉnh */}
+        {adjustmentAmount !== 0 && (
+          <div className="flex justify-between items-center border-b border-gray-100 pb-1">
+            <span className="font-medium text-orange-500 italic">{adjustmentNote}</span>
+            <span className="font-bold text-orange-500">{formatCurrency(adjustmentAmount)} đ</span>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Footer */}
+      <div className="border-t-2 border-gray-800 pt-4 flex justify-between items-end">
+
+        {/* QR Code */}
+        <div className="flex flex-col items-center gap-1">
+          <div className="w-20 h-20 border border-gray-200 p-1 rounded bg-white shadow-sm flex items-center justify-center">
+            {!imgError ? (
+              <img
+                src={QR_CODE_SRC}
+                alt="QR"
+                className="w-full h-full object-contain"
+                onError={() => setImgError(true)}
+              />
+            ) : (
+              <span className="text-[9px] text-gray-400 text-center">QR Code</span>
+            )}
+          </div>
+          <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Quét mã</span>
+        </div>
+
+        {/* Tổng tiền */}
+        <div className="text-right">
+          <div className="flex items-baseline justify-end gap-2">
+            <span className="text-base font-bold text-gray-800 uppercase">TỔNG CỘNG:</span>
+            <span className="text-3xl font-bold text-red-600 leading-none">{formatCurrency(tongTien)}</span>
+          </div>
+          <p className="text-[11px] text-gray-400 italic mt-1">(Vui lòng kiểm tra kĩ trước khi thanh toán)</p>
+        </div>
+      </div>
+
     </div>
   );
 }

@@ -1,9 +1,8 @@
-// src/pages/CreateBoardingHouse.jsx
 import React, { useState } from "react";
-import { db } from "../firebaseConfig"; // Đã sửa đường dẫn
+import { db } from "../firebaseConfig";
 import { collection, addDoc } from "firebase/firestore";
-import { toast } from "react-toastify"; // Import Toast
-import { formatCurrency, unformatCurrency } from "../utils/formatters"; // Import Utils
+import { toast } from "react-toastify";
+import { formatCurrency, unformatCurrency } from "../utils/formatters";
 
 function CreateBoardingHouse() {
   const [tenNhaTro, setTenNhaTro] = useState("");
@@ -46,10 +45,10 @@ function CreateBoardingHouse() {
   // Xử lý lưu dữ liệu
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     // Validate cơ bản
     if (!tenNhaTro || !soPhong) {
-      toast.warning("Vui lòng nhập đầy đủ tên nhà trọ và số phòng!");
+      toast.warning("Vui lòng nhập đầy đủ tên nhà trọ và số phòng");
       return;
     }
 
@@ -69,9 +68,9 @@ function CreateBoardingHouse() {
         createdAt: new Date(),
       });
 
-      // 2. Lưu từng phòng (Lưu ý: Tốt hơn nên dùng Batch Write ở Bước 5, nhưng tạm thời giữ nguyên logic cũ để ổn định)
+      // 2. Lưu từng phòng
       const roomsRef = collection(db, "rooms");
-      const roomPromises = phongData.map((phong) => 
+      const roomPromises = phongData.map((phong) =>
         addDoc(roomsRef, {
           houseId: houseRef.id,
           soPhong: phong.soPhong,
@@ -82,10 +81,10 @@ function CreateBoardingHouse() {
           createdAt: new Date(),
         })
       );
-      
+
       await Promise.all(roomPromises);
 
-      toast.success("✅ Tạo nhà trọ thành công!");
+      toast.success("Tạo nhà trọ thành công");
 
       // Reset form
       setTenNhaTro("");
@@ -99,95 +98,100 @@ function CreateBoardingHouse() {
 
     } catch (err) {
       console.error("Lỗi khi lưu:", err);
-      toast.error("❌ Có lỗi xảy ra, vui lòng thử lại!");
+      toast.error("Có lỗi xảy ra, vui lòng thử lại");
     } finally {
       setLoading(false);
     }
   };
 
-  // Class chung cho Input để tái sử dụng
-  const inputClass = "w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 transition";
-  const labelClass = "block text-sm font-medium text-gray-700 mb-1";
-
   return (
-    <div className="max-w-3xl mx-auto p-6 bg-white shadow-md rounded-lg mt-4">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b pb-2">Tạo thông tin nhà trọ mới</h2>
-      
+    <div className="section-card max-w-3xl mx-auto">
+      <h2 className="page-title">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+        </svg>
+        Tạo thông tin nhà trọ mới
+      </h2>
+
       <form onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-          <div>
-            <label className={labelClass}>Tên nhà trọ</label>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+          <div className="form-group">
+            <label className="form-label">Tên nhà trọ</label>
             <input
               type="text"
               value={tenNhaTro}
               onChange={(e) => setTenNhaTro(e.target.value)}
               required
-              className={inputClass}
+              className="form-input"
               placeholder="VD: Nhà trọ Xanh"
             />
           </div>
 
-          <div>
-            <label className={labelClass}>Số lượng phòng</label>
+          <div className="form-group">
+            <label className="form-label">Số lượng phòng</label>
             <input
               type="number"
               value={soPhong || ""}
               onChange={handleSoPhongChange}
               min="1"
               required
-              className={inputClass}
+              className="form-input"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-          <div>
-            <label className={labelClass}>Tiền rác (VNĐ/tháng)</label>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+          <div className="form-group">
+            <label className="form-label">Tiền rác (VNĐ/tháng)</label>
             <input
               type="text"
               value={formatCurrency(phiRac)}
               onChange={(e) => setPhiRac(unformatCurrency(e.target.value))}
-              className={inputClass}
+              className="form-input"
+              placeholder="0"
             />
           </div>
 
-          <div>
-            <label className={labelClass}>Tiền Internet (VNĐ/tháng)</label>
+          <div className="form-group">
+            <label className="form-label">Tiền Internet (VNĐ/tháng)</label>
             <input
               type="text"
               value={formatCurrency(phiInternet)}
               onChange={(e) => setPhiInternet(unformatCurrency(e.target.value))}
-              className={inputClass}
+              className="form-input"
+              placeholder="0"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-          <div>
-            <label className={labelClass}>Đơn giá điện (VNĐ/kWh)</label>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+          <div className="form-group">
+            <label className="form-label">Đơn giá điện (VNĐ/kWh)</label>
             <input
               type="text"
               value={formatCurrency(giaDien)}
               onChange={(e) => setGiaDien(unformatCurrency(e.target.value))}
               required
-              className={inputClass}
+              className="form-input"
+              placeholder="VD: 3,500"
             />
           </div>
 
-          <div>
-            <label className={labelClass}>Đơn giá nước (VNĐ/m³)</label>
+          <div className="form-group">
+            <label className="form-label">Đơn giá nước (VNĐ/m³)</label>
             <input
               type="text"
               value={formatCurrency(giaNuoc)}
               onChange={(e) => setGiaNuoc(unformatCurrency(e.target.value))}
               required
-              className={inputClass}
+              className="form-input"
+              placeholder="VD: 20,000"
             />
           </div>
         </div>
 
-        <div className="mb-6">
-          <label className={labelClass}>Ngày tính tiền hàng tháng</label>
+        <div className="form-group mb-8">
+          <label className="form-label">Ngày tính tiền hàng tháng</label>
           <input
             type="number"
             value={ngayTinhTien}
@@ -195,34 +199,39 @@ function CreateBoardingHouse() {
             min="1"
             max="31"
             required
-            className={inputClass}
+            className="form-input"
             placeholder="VD: 15"
           />
         </div>
 
         {phongData.length > 0 && (
-          <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
-            <h4 className="text-lg font-semibold mb-3 text-gray-700">Danh sách phòng ({phongData.length})</h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-gray-50 p-6 rounded-xl border border-gray-200 mb-6">
+            <h4 className="text-lg font-semibold mb-4 text-gray-800 flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5 text-gray-500">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 17.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+              </svg>
+              Danh sách phòng ({phongData.length})
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {phongData.map((phong, index) => (
-                <div className="bg-white border border-gray-300 rounded p-3 shadow-sm" key={index}>
-                  <div className="flex justify-between items-center mb-2">
-                    <h5 className="font-bold text-blue-600">Phòng {phong.soPhong}</h5>
-                    <div className="flex items-center">
+                <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow" key={index}>
+                  <div className="flex justify-between items-start mb-3">
+                    <h5 className="font-bold text-indigo-700 bg-indigo-50 px-2 py-1 rounded text-sm">P. {phong.soPhong}</h5>
+                    <div className="form-checkbox-wrapper mt-0">
                       <input
                         type="checkbox"
                         id={`no-internet-${index}`}
                         checked={phong.khongInternet}
                         onChange={() => handleToggleInternet(index)}
-                        className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                        className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
                       />
-                      <label htmlFor={`no-internet-${index}`} className="ml-2 text-xs text-gray-600 cursor-pointer select-none">
-                        Không dùng Internet
+                      <label htmlFor={`no-internet-${index}`} className="ml-2 text-xs text-gray-600">
+                        No Net
                       </label>
                     </div>
                   </div>
 
-                  <label className="block text-xs text-gray-500 mb-1">Giá thuê (VNĐ)</label>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Giá thuê (VNĐ)</label>
                   <input
                     type="text"
                     value={formatCurrency(phong.gia)}
@@ -230,8 +239,8 @@ function CreateBoardingHouse() {
                       handleChangeGiaPhong(index, unformatCurrency(e.target.value))
                     }
                     required
-                    className="w-full border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    placeholder="Nhập giá phòng"
+                    className="form-input py-1.5 text-sm"
+                    placeholder="Nhập giá"
                   />
                 </div>
               ))}
@@ -241,12 +250,10 @@ function CreateBoardingHouse() {
 
         <button
           type="submit"
-          className={`w-full mt-6 py-3 rounded-lg font-semibold text-white shadow-md transition duration-200 ${
-            loading ? "bg-gray-400 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700"
-          }`}
+          className="btn btn-primary w-full py-3 text-base shadow-lg hover:shadow-xl transform transition hover:-translate-y-0.5"
           disabled={loading}
         >
-          {loading ? "⏳ Đang xử lý..." : "Lưu Nhà Trọ & Phòng"}
+          {loading ? "Đang xử lý..." : "Lưu Nhà Trọ & Phòng"}
         </button>
       </form>
     </div>
