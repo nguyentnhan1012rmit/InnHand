@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { db } from "../firebaseConfig";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, query, where } from "firebase/firestore";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import * as XLSX from "xlsx";
@@ -15,48 +15,74 @@ function InvoiceManager() {
   const [houses, setHouses] = useState([]);
   const [filteredBills, setFilteredBills] = useState([]);
   const [selectedHouseId, setSelectedHouseId] = useState("");
+  
+  // Mặc định chọn tháng/năm hiện tại
   const [filterDate, setFilterDate] = useState(new Date());
   const [selectedMonth, setSelectedMonth] = useState(filterDate.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(filterDate.getFullYear());
+  const [loading, setLoading] = useState(false);
 
   // State quản lý sắp xếp
   const [sortConfig, setSortConfig] = useState({ key: 'time', direction: 'desc' });
 
+  // 1. Tải danh sách nhà trọ (Load 1 lần)
   useEffect(() => {
     const fetchHouses = async () => {
-      const snapshot = await getDocs(collection(db, "boarding_houses"));
-      const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-      setHouses(data);
+      try {
+        const snapshot = await getDocs(collection(db, "boarding_houses"));
+        const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        setHouses(data);
+      } catch (error) {
+        console.error("Lỗi tải danh sách nhà:", error);
+      }
     };
     fetchHouses();
   }, []);
 
+  // 2. Tải hóa đơn theo Tháng & Năm (Server-side Filtering)
   useEffect(() => {
-    const fetchBills = async () => {
-      const snapshot = await getDocs(collection(db, "bills"));
-      const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-      setBills(data);
+    const fetchBillsByMonth = async () => {
+      setLoading(true);
+      try {
+        // Chỉ query hóa đơn của tháng và năm đang chọn
+        // Lưu ý: Firebase cần có dữ liệu kiểu number cho thang/nam để so sánh chính xác
+        const q = query(
+          collection(db, "bills"),
+          where("thang", "==", parseInt(selectedMonth)),
+          where("nam", "==", parseInt(selectedYear))
+        );
+
+        const snapshot = await getDocs(q);
+        const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        setBills(data);
+      } catch (error) {
+        console.error("Lỗi tải hóa đơn:", error);
+      } finally {
+        setLoading(false);
+      }
     };
-    fetchBills();
-  }, []);
 
+    if (selectedMonth && selectedYear) {
+      fetchBillsByMonth();
+    }
+  }, [selectedMonth, selectedYear]);
+
+  // 3. Lọc Client-side (Theo nhà trọ & Xử lý trùng lặp)
   useEffect(() => {
-    let filtered = bills;
+    let tempBills = bills;
 
+    // Lọc theo nhà trọ nếu có chọn
     if (selectedHouseId) {
-      filtered = filtered.filter((b) => b.houseId === selectedHouseId);
-    }
-    if (selectedMonth) {
-      filtered = filtered.filter((b) => b.thang === parseInt(selectedMonth));
-    }
-    if (selectedYear) {
-      filtered = filtered.filter((b) => b.nam === parseInt(selectedYear));
+      tempBills = tempBills.filter((b) => b.houseId === selectedHouseId);
     }
 
+    // Logic giữ lại bản ghi mới nhất (uniqueLatest)
+    // Giúp xử lý trường hợp tính tiền lại nhiều lần trong cùng 1 tháng
     const uniqueLatest = {};
-    filtered.forEach((bill) => {
+    tempBills.forEach((bill) => {
       const key = `${bill.roomId}-${bill.thang}-${bill.nam}`;
       const current = uniqueLatest[key];
+      // So sánh thời gian tạo để lấy cái mới nhất
       if (
         !current ||
         (bill.createdAt?.toDate?.() || 0) > (current.createdAt?.toDate?.() || 0)
@@ -66,7 +92,7 @@ function InvoiceManager() {
     });
 
     setFilteredBills(Object.values(uniqueLatest));
-  }, [selectedHouseId, selectedMonth, selectedYear, bills]);
+  }, [selectedHouseId, bills]);
 
   // --- LOGIC SẮP XẾP ---
   const requestSort = (key) => {
@@ -92,7 +118,7 @@ function InvoiceManager() {
             bValue = (houses.find(h => h.id === b.houseId)?.tenNhaTro || "").toLowerCase();
             break;
           case 'room':
-            const getNum = (str) => parseInt(str.toString().replace(/\D/g, '')) || 0;
+            const getNum = (str) => parseInt(String(str).replace(/\D/g, '')) || 0;
             aValue = getNum(a.soPhong);
             bValue = getNum(b.soPhong);
             break;
@@ -189,18 +215,13 @@ function InvoiceManager() {
   const totalRevenue = sortedBills.reduce((sum, b) => sum + (b.tongTien || 0), 0);
 
   // --- STYLES CĂN CHỈNH BẢNG (COMPACT) ---
-  // Giảm padding từ px-6 xuống px-3 để bảng gọn hơn
   const thBase = "px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition select-none group whitespace-nowrap align-middle";
   const tdBase = "px-3 py-3 whitespace-nowrap text-sm text-gray-900 align-middle";
 
-  // Các biến thể căn lề
   const thCenter = `${thBase} text-center`;
   const thLeft = `${thBase} text-left`;
-
   const tdCenter = `${tdBase} text-center`;
   const tdLeft = `${tdBase} text-left`;
-
-  // Wrapper cho nội dung header để căn icon sort
   const divCenter = "flex items-center justify-center gap-1";
   const divLeft = "flex items-center justify-start gap-1";
 
@@ -237,8 +258,10 @@ function InvoiceManager() {
                 selected={filterDate}
                 onChange={(date) => {
                   setFilterDate(date);
-                  setSelectedMonth(date.getMonth() + 1);
-                  setSelectedYear(date.getFullYear());
+                  if (date) {
+                    setSelectedMonth(date.getMonth() + 1);
+                    setSelectedYear(date.getFullYear());
+                  }
                 }}
                 dateFormat="MM/yyyy"
                 showMonthYearPicker
@@ -268,28 +291,26 @@ function InvoiceManager() {
         </div>
       </div>
 
-      {sortedBills.length > 0 ? (
+      {loading ? (
+        <div className="text-center py-12">
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-indigo-600"></div>
+          <p className="mt-2 text-gray-500">Đang tải dữ liệu...</p>
+        </div>
+      ) : sortedBills.length > 0 ? (
         <div className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 table-fixed">
               <thead className="bg-gray-50">
                 <tr>
-                  {/* Ngày: Căn giữa */}
                   <th className={`${thCenter} w-24`} onClick={() => requestSort('time')}>
                     <div className={divCenter}>Ngày <SortIcon column="time" /></div>
                   </th>
-
-                  {/* Nhà trọ: Căn trái */}
                   <th className={`${thLeft} w-32`} onClick={() => requestSort('house')}>
                     <div className={divLeft}>Nhà trọ <SortIcon column="house" /></div>
                   </th>
-
-                  {/* Phòng: Căn giữa */}
                   <th className={`${thCenter} w-20`} onClick={() => requestSort('room')}>
                     <div className={divCenter}>Phòng <SortIcon column="room" /></div>
                   </th>
-
-                  {/* Các cột tiền: Căn trái */}
                   <th className={thLeft} onClick={() => requestSort('tienPhong')}>
                     <div className={divLeft}>Tiền phòng <SortIcon column="tienPhong" /></div>
                   </th>
@@ -308,8 +329,6 @@ function InvoiceManager() {
                   <th className={thLeft} onClick={() => requestSort('tongTien')}>
                     <div className={divLeft}>Tổng cộng <SortIcon column="tongTien" /></div>
                   </th>
-
-                  {/* Cột thao tác: Căn giữa, nhỏ gọn */}
                   <th className="px-3 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider w-14 whitespace-nowrap">
                   </th>
                 </tr>
@@ -324,12 +343,10 @@ function InvoiceManager() {
                         {bill.soPhong}
                       </span>
                     </td>
-
                     <td className={tdLeft}>{formatCurrency(bill.tienPhong)}</td>
                     <td className={tdLeft}>{formatCurrency(bill.tienDien)}</td>
                     <td className={tdLeft}>{formatCurrency(bill.tienNuoc)}</td>
                     <td className={tdLeft}>{formatCurrency(bill.tienInternet)}</td>
-
                     <td className={tdLeft}>
                       <div className="flex flex-col items-start">
                         {bill.adjustmentAmount !== 0 ? (
@@ -346,17 +363,14 @@ function InvoiceManager() {
                         )}
                       </div>
                     </td>
-
                     <td className={tdLeft}>
                       <span className="font-bold text-gray-900">{formatCurrency(bill.tongTien)}</span>
                     </td>
-
                     <td className="px-3 py-3 whitespace-nowrap text-center text-sm font-medium">
                       <ExportInvoiceAsImage bill={bill} houseDetails={getHouseDetails(bill.houseId)} />
                     </td>
                   </tr>
                 ))}
-
                 <tr className="bg-gray-50 border-t-2 border-gray-200">
                   <td colSpan="8" className="px-3 py-3 text-right text-xs font-bold text-gray-700 uppercase">Tổng doanh thu:</td>
                   <td className="px-3 py-3 whitespace-nowrap text-base font-bold text-indigo-700 text-left">{formatCurrency(totalRevenue)} đ</td>
@@ -371,7 +385,7 @@ function InvoiceManager() {
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor" className="w-12 h-12 text-gray-300 mx-auto mb-4">
             <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
           </svg>
-          <p className="text-gray-500">Không có hóa đơn nào khớp với điều kiện lọc.</p>
+          <p className="text-gray-500">Không có hóa đơn nào cho tháng {selectedMonth}/{selectedYear}.</p>
         </div>
       )}
     </div>

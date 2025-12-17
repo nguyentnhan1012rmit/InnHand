@@ -34,6 +34,8 @@ function BillingCalculator() {
   const thang = selectedDate.getMonth() + 1;
   const nam = selectedDate.getFullYear();
 
+  const [isProcessing, setIsProcessing] = useState(false);
+
   // Xử lý nhập tiền điều chỉnh
   const handleFormattedInputChange = (input) => {
     setAdjustmentAmountFormatted(input);
@@ -44,9 +46,13 @@ function BillingCalculator() {
 
   useEffect(() => {
     const fetchHouses = async () => {
-      const snapshot = await getDocs(collection(db, "boarding_houses"));
-      const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-      setHouses(data);
+      try {
+        const snapshot = await getDocs(collection(db, "boarding_houses"));
+        const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        setHouses(data);
+      } catch (error) {
+        console.error("Lỗi lấy danh sách nhà:", error);
+      }
     };
     fetchHouses();
   }, []);
@@ -54,12 +60,16 @@ function BillingCalculator() {
   useEffect(() => {
     const fetchRooms = async () => {
       if (!selectedHouseId) return;
-      const house = houses.find((h) => h.id === selectedHouseId);
-      setHouseData(house);
-      const q = query(collection(db, "rooms"), where("houseId", "==", selectedHouseId));
-      const snapshot = await getDocs(q);
-      const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-      setRooms(data);
+      try {
+        const house = houses.find((h) => h.id === selectedHouseId);
+        setHouseData(house);
+        const q = query(collection(db, "rooms"), where("houseId", "==", selectedHouseId));
+        const snapshot = await getDocs(q);
+        const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        setRooms(data);
+      } catch (error) {
+        console.error("Lỗi lấy danh sách phòng:", error);
+      }
     };
     fetchRooms();
   }, [selectedHouseId, houses]);
@@ -120,8 +130,10 @@ function BillingCalculator() {
       return;
     }
 
+    setIsProcessing(true);
     try {
-      await addDoc(collection(db, "bills"), {
+      // 1. Chuẩn bị dữ liệu hóa đơn
+      const billData = {
         houseId: selectedHouseId,
         roomId: selectedRoom.id,
         soPhong: selectedRoom.soPhong,
@@ -137,25 +149,67 @@ function BillingCalculator() {
         adjustmentAmount: tongTien.adjustmentAmount,
         adjustmentNote: tongTien.adjustmentNote,
         tongTien: tongTien.tong,
-        thang,
-        nam,
-        createdAt: new Date(),
-      });
+        thang: thang,
+        nam: nam,
+      };
 
+      // 2. KIỂM TRA TRÙNG LẶP (Logic mới thêm vào)
+      const qCheck = query(
+        collection(db, "bills"),
+        where("houseId", "==", selectedHouseId),
+        where("roomId", "==", selectedRoom.id),
+        where("thang", "==", thang),
+        where("nam", "==", nam)
+      );
+
+      const snapshotCheck = await getDocs(qCheck);
+
+      if (!snapshotCheck.empty) {
+        // Nếu đã có hóa đơn -> Hỏi xác nhận
+        const confirmUpdate = window.confirm(
+          `CẢNH BÁO: Phòng ${selectedRoom.soPhong} đã có hóa đơn trong tháng ${thang}/${nam}.\n\nBạn có muốn CẬP NHẬT (Ghi đè) hóa đơn cũ bằng số liệu mới này không?`
+        );
+
+        if (!confirmUpdate) {
+          setIsProcessing(false);
+          toast.info("Đã hủy thao tác lưu.");
+          return;
+        }
+
+        // Người dùng chọn OK -> Cập nhật hóa đơn cũ
+        const oldBillId = snapshotCheck.docs[0].id;
+        await updateDoc(doc(db, "bills", oldBillId), {
+          ...billData,
+          updatedAt: new Date() // Ghi lại thời gian cập nhật
+        });
+        toast.success("Đã cập nhật lại hóa đơn cũ thành công!");
+
+      } else {
+        // Chưa có hóa đơn -> Tạo mới
+        await addDoc(collection(db, "bills"), {
+          ...billData,
+          createdAt: new Date()
+        });
+        toast.success("Đã tạo hóa đơn mới thành công!");
+      }
+
+      // 3. Cập nhật chỉ số mới vào thông tin phòng (Luôn thực hiện để đồng bộ)
       await updateDoc(doc(db, "rooms", selectedRoom.id), {
         chiSoDienCu: parseFloat(chiSoDienMoi),
         chiSoNuocCu: parseFloat(chiSoNuocMoi),
       });
 
-      toast.success("Đã lưu hóa đơn và cập nhật chỉ số mới");
+      // Reset state
       setTongTien(null);
-      // Reset input để nhập phòng tiếp theo
       setChiSoDienMoi("");
       setChiSoNuocMoi("");
       setSelectedRoom(null);
+      
     } catch (err) {
       console.error(err);
-      toast.error("Lỗi khi lưu hóa đơn");
+      toast.error("Lỗi khi lưu hóa đơn: " + err.message);
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -378,8 +432,9 @@ function BillingCalculator() {
             <button
               className="btn btn-success w-full py-3 mt-6 text-base font-semibold shadow-md"
               onClick={handleLuuHoaDon}
+              disabled={isProcessing}
             >
-              Lưu & Cập nhật chỉ số
+              {isProcessing ? "Đang xử lý..." : "Lưu & Cập nhật chỉ số"}
             </button>
           </div>
         </div>
