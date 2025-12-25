@@ -1,11 +1,15 @@
 import React, { useContext, useState, useEffect } from "react";
-import { auth } from "../firebaseConfig";
+import { auth, db } from "../firebaseConfig";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
+  sendPasswordResetEmail,
   onAuthStateChanged,
+  updateProfile,
+  updatePassword
 } from "firebase/auth";
+import { doc, getDoc, setDoc } from "firebase/firestore"; // Import setDoc để tự động fix data nếu thiếu
 
 const AuthContext = React.createContext();
 
@@ -29,9 +33,65 @@ export function AuthProvider({ children }) {
     return signOut(auth);
   }
 
+  function resetPassword(email) {
+    return sendPasswordResetEmail(auth, email);
+  }
+
+  function updateUserProfile(user, displayName) {
+    return updateProfile(user, { displayName });
+  }
+
+  function updateUserPassword(user, newPassword) {
+    return updatePassword(user, newPassword);
+  }
+
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setCurrentUser(user);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        try {
+          // --- LOGIC MỚI ĐÃ SỬA: Hardcode quyền cho admin@admin.com ---
+          let role = "user";
+          
+          // 1. Nếu là admin tổng -> Luôn luôn là ADMIN
+          if (user.email === 'admin@admin.com') {
+             role = "admin";
+          } else {
+             // 2. Các user khác thì check DB
+             const userDocRef = doc(db, "users", user.uid);
+             const userDocSnap = await getDoc(userDocRef);
+             
+             if (userDocSnap.exists()) {
+               role = userDocSnap.data().role || "user";
+             }
+          }
+
+          // Gắn role vào object user
+          const userWithRole = { ...user, role: role };
+          setCurrentUser(userWithRole);
+
+          // Tự động tạo data trong Firestore cho admin nếu chưa có (Để hiện trong danh sách quản lý)
+          if (user.email === 'admin@admin.com') {
+            const adminRef = doc(db, "users", user.uid);
+            const adminSnap = await getDoc(adminRef);
+            if (!adminSnap.exists()) {
+               await setDoc(adminRef, {
+                 uid: user.uid,
+                 email: user.email,
+                 role: "admin",
+                 displayName: "Super Admin",
+                 createdAt: new Date()
+               });
+            }
+          }
+
+        } catch (error) {
+          console.error("Lỗi lấy thông tin user:", error);
+          // Fallback an toàn
+          setCurrentUser({ ...user, role: user.email === 'admin@admin.com' ? 'admin' : 'user' });
+        }
+      } else {
+        setCurrentUser(null);
+      }
       setLoading(false);
     });
 
@@ -43,6 +103,9 @@ export function AuthProvider({ children }) {
     signup,
     login,
     logout,
+    resetPassword,
+    updateUserProfile,
+    updateUserPassword
   };
 
   return (

@@ -3,8 +3,10 @@ import { db } from "../firebaseConfig";
 import { collection, addDoc } from "firebase/firestore";
 import { toast } from "react-toastify";
 import { formatCurrency, unformatCurrency } from "../utils/formatters";
+import { useAuth } from "../context/AuthContext"; // <--- Import Auth
 
 function CreateBoardingHouse() {
+  const { currentUser } = useAuth(); // <--- Lấy user hiện tại
   const [tenNhaTro, setTenNhaTro] = useState("");
   const [soPhong, setSoPhong] = useState(0);
   const [phiRac, setPhiRac] = useState("");
@@ -37,21 +39,19 @@ function CreateBoardingHouse() {
         soPhong: tenPhong, 
         gia: "", 
         khongInternet: false,
-        chiSoDien: "", // Thêm trường điện đầu vào
-        chiSoNuoc: ""  // Thêm trường nước đầu vào
+        chiSoDien: "", 
+        chiSoNuoc: ""  
       });
     }
     setPhongData(danhSachPhong);
   };
 
-  // Hàm update data chung cho phòng (giá, điện, nước...)
   const updateRoomData = (index, field, value) => {
     const newData = [...phongData];
     newData[index][field] = value;
     setPhongData(newData);
   };
 
-  // Toggle Internet
   const handleToggleInternet = (index) => {
     const newData = [...phongData];
     newData[index].khongInternet = !newData[index].khongInternet;
@@ -84,6 +84,11 @@ function CreateBoardingHouse() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (!currentUser) {
+      toast.error("Bạn cần đăng nhập để thực hiện chức năng này.");
+      return;
+    }
+
     if (!tenNhaTro.trim()) {
       toast.warning("Vui lòng nhập tên nhà trọ.");
       return;
@@ -99,6 +104,7 @@ function CreateBoardingHouse() {
 
     setLoading(true);
     try {
+      // 1. Tạo Nhà Trọ có gắn ownerId
       const houseRef = await addDoc(collection(db, "boarding_houses"), {
         tenNhaTro: tenNhaTro.trim(),
         phiRac: parseInt(unformatCurrency(phiRac)) || 0,
@@ -107,27 +113,32 @@ function CreateBoardingHouse() {
         giaNuoc: parseInt(unformatCurrency(giaNuoc)) || 0,
         ngayTinhTien: parseInt(ngayTinhTien) || 1,
         soPhong: parseInt(soPhong),
+        ownerId: currentUser.uid, // <--- QUAN TRỌNG: Gắn chủ sở hữu
         createdAt: new Date(),
       });
 
+      // 2. Tạo các phòng (Rooms)
       const roomsRef = collection(db, "rooms");
       const roomPromises = phongData.map((phong) =>
         addDoc(roomsRef, {
           houseId: houseRef.id,
           soPhong: phong.soPhong,
           giaPhong: parseInt(unformatCurrency(phong.gia)) || 0,
-          // Lấy giá trị nhập vào, nếu không nhập thì mặc định 0
           chiSoDienCu: parseFloat(phong.chiSoDien) || 0,
           chiSoNuocCu: parseFloat(phong.chiSoNuoc) || 0,
           khongInternet: phong.khongInternet || false,
           createdAt: new Date(),
+          tenKhach: '',
+          soDienThoai: '',
+          ngayVaoO: ''
         })
       );
 
       await Promise.all(roomPromises);
 
-      toast.success("Tạo nhà trọ và phòng thành công!");
+      toast.success("Tạo nhà trọ mới thành công!");
       
+      // Reset form
       setTenNhaTro("");
       setSoPhong(0);
       setPhiRac("");
@@ -272,12 +283,10 @@ function CreateBoardingHouse() {
               </button>
             </div>
             
-            {/* Grid hiển thị danh sách phòng - Đã thêm cột Điện/Nước */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {phongData.map((phong, index) => (
                 <div key={index} className="bg-white border border-gray-200 rounded-lg p-3 shadow-sm hover:border-indigo-300 transition-colors">
                   
-                  {/* Header P.XX + Checkbox Net */}
                   <div className="flex justify-between items-center mb-2">
                     <span className="font-bold text-gray-700 bg-gray-100 px-2 py-0.5 rounded text-xs">P.{phong.soPhong}</span>
                     <div className="flex items-center">
@@ -294,7 +303,6 @@ function CreateBoardingHouse() {
                     </div>
                   </div>
 
-                  {/* Giá thuê */}
                   <div className="mb-2">
                     <label className="block text-[10px] text-gray-400 font-medium mb-0.5">Giá thuê</label>
                     <input
@@ -306,7 +314,6 @@ function CreateBoardingHouse() {
                     />
                   </div>
 
-                  {/* Điện cũ & Nước cũ */}
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-[10px] text-gray-400 font-medium mb-0.5">Điện đầu vào</label>

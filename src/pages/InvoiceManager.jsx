@@ -5,31 +5,33 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import * as XLSX from "xlsx";
 import { formatCurrency } from "../utils/formatters";
+import { useAuth } from "../context/AuthContext"; // <--- Import Auth
 
 // Import components
 import ExportInvoiceAsImage from "../components/ExportInvoiceAsImage";
 import ExportAllInvoicesAsZip from "../components/ExportAllInvoicesAsZip";
 
 function InvoiceManager() {
+  const { currentUser } = useAuth(); // <--- Lấy user
   const [bills, setBills] = useState([]);
   const [houses, setHouses] = useState([]);
   const [filteredBills, setFilteredBills] = useState([]);
   const [selectedHouseId, setSelectedHouseId] = useState("");
   
-  // Mặc định chọn tháng/năm hiện tại
   const [filterDate, setFilterDate] = useState(new Date());
   const [selectedMonth, setSelectedMonth] = useState(filterDate.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(filterDate.getFullYear());
   const [loading, setLoading] = useState(false);
 
-  // State quản lý sắp xếp
   const [sortConfig, setSortConfig] = useState({ key: 'time', direction: 'desc' });
 
-  // 1. Tải danh sách nhà trọ (Load 1 lần)
+  // 1. Tải danh sách nhà trọ CỦA USER
   useEffect(() => {
     const fetchHouses = async () => {
+      if (!currentUser) return;
       try {
-        const snapshot = await getDocs(collection(db, "boarding_houses"));
+        const q = query(collection(db, "boarding_houses"), where('ownerId', '==', currentUser.uid));
+        const snapshot = await getDocs(q);
         const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
         setHouses(data);
       } catch (error) {
@@ -37,15 +39,13 @@ function InvoiceManager() {
       }
     };
     fetchHouses();
-  }, []);
+  }, [currentUser]);
 
-  // 2. Tải hóa đơn theo Tháng & Năm (Server-side Filtering)
+  // 2. Tải hóa đơn (và lọc theo nhà trọ user)
   useEffect(() => {
     const fetchBillsByMonth = async () => {
       setLoading(true);
       try {
-        // Chỉ query hóa đơn của tháng và năm đang chọn
-        // Lưu ý: Firebase cần có dữ liệu kiểu number cho thang/nam để so sánh chính xác
         const q = query(
           collection(db, "bills"),
           where("thang", "==", parseInt(selectedMonth)),
@@ -53,7 +53,13 @@ function InvoiceManager() {
         );
 
         const snapshot = await getDocs(q);
-        const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        // Lọc ngay ở đây: Chỉ lấy bill thuộc các nhà trọ mà user sở hữu
+        const userHouseIds = houses.map(h => h.id);
+        
+        const data = snapshot.docs
+          .map((doc) => ({ id: doc.id, ...doc.data() }))
+          .filter(bill => userHouseIds.includes(bill.houseId)); // <--- Logic lọc quan trọng
+
         setBills(data);
       } catch (error) {
         console.error("Lỗi tải hóa đơn:", error);
@@ -62,27 +68,25 @@ function InvoiceManager() {
       }
     };
 
-    if (selectedMonth && selectedYear) {
+    if (selectedMonth && selectedYear && houses.length > 0) {
       fetchBillsByMonth();
+    } else if (houses.length === 0) {
+      setBills([]); // Nếu không có nhà nào thì cũng không có bill nào
     }
-  }, [selectedMonth, selectedYear]);
+  }, [selectedMonth, selectedYear, houses]); // Chạy lại khi danh sách houses thay đổi
 
-  // 3. Lọc Client-side (Theo nhà trọ & Xử lý trùng lặp)
+  // 3. Lọc Client-side theo dropdown
   useEffect(() => {
     let tempBills = bills;
 
-    // Lọc theo nhà trọ nếu có chọn
     if (selectedHouseId) {
       tempBills = tempBills.filter((b) => b.houseId === selectedHouseId);
     }
 
-    // Logic giữ lại bản ghi mới nhất (uniqueLatest)
-    // Giúp xử lý trường hợp tính tiền lại nhiều lần trong cùng 1 tháng
     const uniqueLatest = {};
     tempBills.forEach((bill) => {
       const key = `${bill.roomId}-${bill.thang}-${bill.nam}`;
       const current = uniqueLatest[key];
-      // So sánh thời gian tạo để lấy cái mới nhất
       if (
         !current ||
         (bill.createdAt?.toDate?.() || 0) > (current.createdAt?.toDate?.() || 0)
@@ -94,7 +98,7 @@ function InvoiceManager() {
     setFilteredBills(Object.values(uniqueLatest));
   }, [selectedHouseId, bills]);
 
-  // --- LOGIC SẮP XẾP ---
+  // --- SORTING LOGIC ---
   const requestSort = (key) => {
     let direction = 'asc';
     if (sortConfig.key === key && sortConfig.direction === 'asc') {
@@ -138,86 +142,42 @@ function InvoiceManager() {
     return sortableItems;
   }, [filteredBills, sortConfig, houses]);
 
-  // Icon sắp xếp
   const SortIcon = ({ column }) => {
-    if (sortConfig.key !== column) {
-      return (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-3.5 h-3.5 text-gray-300 ml-1">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 15 12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" />
-        </svg>
-      );
-    }
-    if (sortConfig.direction === 'asc') {
-      return (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-indigo-600 ml-1">
-          <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5" />
-        </svg>
-      );
-    }
-    return (
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-indigo-600 ml-1">
-        <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-      </svg>
-    );
+    if (sortConfig.key !== column) return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-3.5 h-3.5 text-gray-300 ml-1"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 15 12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" /></svg>;
+    if (sortConfig.direction === 'asc') return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-indigo-600 ml-1"><path strokeLinecap="round" strokeLinejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5" /></svg>;
+    return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-indigo-600 ml-1"><path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>;
   };
 
-  const getHouseDetails = (houseId) => {
-    const house = houses.find((h) => h.id === houseId);
-    return house ? house : {};
-  };
-
-  const getHouseName = (houseId) => {
-    const house = houses.find((h) => h.id === houseId);
-    return house ? house.tenNhaTro : "";
-  };
+  const getHouseDetails = (houseId) => houses.find((h) => h.id === houseId) || {};
+  const getHouseName = (houseId) => houses.find((h) => h.id === houseId)?.tenNhaTro || "";
 
   const exportToExcel = () => {
     const house = houses.find((h) => h.id === selectedHouseId);
     const houseNameStr = house ? house.tenNhaTro : "Tat_ca";
-
-    const data = sortedBills.map((b) => {
-      return {
-        "Ngày & Tháng": `${b.thang}/${b.nam}`,
-        "Nhà trọ": getHouseName(b.houseId),
-        "Phòng": b.soPhong,
-        "Tiền phòng": Number(b.tienPhong) || 0,
-        "Điện": Number(b.tienDien) || 0,
-        "Nước": Number(b.tienNuoc) || 0,
-        "Internet": Number(b.tienInternet) || 0,
-        "Điều chỉnh": Number(b.adjustmentAmount) || 0,
-        "Tổng cộng": Number(b.tongTien) || 0,
-        "Ghi chú": b.adjustmentNote || "",
-      };
-    });
-
+    const data = sortedBills.map((b) => ({
+      "Ngày & Tháng": `${b.thang}/${b.nam}`,
+      "Nhà trọ": getHouseName(b.houseId),
+      "Phòng": b.soPhong,
+      "Tiền phòng": Number(b.tienPhong) || 0,
+      "Điện": Number(b.tienDien) || 0,
+      "Nước": Number(b.tienNuoc) || 0,
+      "Internet": Number(b.tienInternet) || 0,
+      "Điều chỉnh": Number(b.adjustmentAmount) || 0,
+      "Tổng cộng": Number(b.tongTien) || 0,
+      "Ghi chú": b.adjustmentNote || "",
+    }));
     const worksheet = XLSX.utils.json_to_sheet(data);
-
-    const wscols = [
-      { wch: 15 },
-      { wch: 20 },
-      { wch: 10 },
-      { wch: 15 },
-      { wch: 15 },
-      { wch: 15 },
-      { wch: 15 },
-      { wch: 15 },
-      { wch: 20 },
-      { wch: 40 },
-    ];
-    worksheet['!cols'] = wscols;
-
+    worksheet['!cols'] = [{ wch: 15 }, { wch: 20 }, { wch: 10 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 40 }];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Hóa đơn");
-
     XLSX.writeFile(workbook, `Hoa_don_${houseNameStr}_${selectedMonth}_${selectedYear}.xlsx`);
   };
 
   const totalRevenue = sortedBills.reduce((sum, b) => sum + (b.tongTien || 0), 0);
 
-  // --- STYLES CĂN CHỈNH BẢNG (COMPACT) ---
+  // Styles
   const thBase = "px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition select-none group whitespace-nowrap align-middle";
   const tdBase = "px-3 py-3 whitespace-nowrap text-sm text-gray-900 align-middle";
-
   const thCenter = `${thBase} text-center`;
   const thLeft = `${thBase} text-left`;
   const tdCenter = `${tdBase} text-center`;
@@ -234,7 +194,6 @@ function InvoiceManager() {
         Quản lý hóa đơn
       </h2>
 
-      {/* Bộ lọc */}
       <div className="section-card">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
           <div className="form-group mb-0">
