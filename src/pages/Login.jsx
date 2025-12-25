@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "react-toastify";
@@ -7,8 +7,15 @@ function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { login, currentUser } = useAuth(); // Lấy thêm currentUser
   const navigate = useNavigate();
+
+  // LOGIC MỚI: Nếu đã có tài khoản (do vừa đăng nhập xong hoặc F5 lại), tự động về trang chủ
+  useEffect(() => {
+    if (currentUser) {
+      navigate("/", { replace: true });
+    }
+  }, [currentUser, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -22,9 +29,7 @@ function Login() {
       await login(email, password);
       
       toast.success("Đăng nhập thành công");
-      
-      // LOGIC MỚI: Chuyển về Trang chủ (Landing Page)
-      navigate("/"); 
+      // useEffect ở trên sẽ lo việc chuyển trang khi currentUser thay đổi
       
     } catch (error) {
       console.error("Lỗi đăng nhập:", error);
@@ -35,17 +40,14 @@ function Login() {
         message = "Quá nhiều lần thử thất bại. Vui lòng thử lại sau.";
       }
       toast.error(message);
-    } finally {
-      setLoading(false);
+      setLoading(false); // Chỉ tắt loading khi lỗi, nếu thành công thì để loading cho đến khi chuyển trang
     }
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      {/* Card Container */}
       <div className="max-w-md w-full space-y-8 bg-white p-10 rounded-xl shadow-lg border border-gray-100 relative">
         
-        {/* Nút Quay lại */}
         <div className="absolute top-4 left-4">
           <Link 
             to="/" 
@@ -58,7 +60,6 @@ function Login() {
           </Link>
         </div>
 
-        {/* Header */}
         <div className="text-center mt-2">
           <div className="mx-auto h-12 w-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center mb-4">
              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-7 h-7">
@@ -73,7 +74,6 @@ function Login() {
           </p>
         </div>
 
-        {/* Form */}
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div className="space-y-4">
             <div>
@@ -136,7 +136,6 @@ function Login() {
           </div>
         </form>
         
-        {/* Footer Link */}
         <div className="flex items-center justify-center pt-2">
           <div className="text-sm text-gray-600">
             Bạn chưa có tài khoản?{" "}

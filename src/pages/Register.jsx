@@ -34,7 +34,7 @@ function Register() {
       const userCredential = await signup(email, password);
       const user = userCredential.user;
 
-      // Lưu thông tin User
+      // Lưu thông tin User vào Firestore
       await setDoc(doc(db, "users", user.uid), {
         uid: user.uid,
         email: user.email,
@@ -45,8 +45,8 @@ function Register() {
 
       toast.success("Đăng ký tài khoản thành công");
       
-      // LOGIC MỚI: Chuyển về Trang chủ (Landing Page)
-      navigate("/"); 
+      // LOGIC MỚI: Chuyển về Landing Page với replace: true để không back lại được
+      navigate("/", { replace: true });
       
     } catch (error) {
       console.error("Lỗi đăng ký:", error);
@@ -57,17 +57,14 @@ function Register() {
         message = "Mật khẩu quá yếu.";
       }
       toast.error(message);
-    } finally {
-      setLoading(false);
+      setLoading(false); // Tắt loading để user thử lại
     }
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      {/* Card Container */}
       <div className="max-w-md w-full space-y-8 bg-white p-10 rounded-xl shadow-lg border border-gray-100 relative">
         
-        {/* Nút Quay lại */}
         <div className="absolute top-4 left-4">
           <Link 
             to="/" 
@@ -80,7 +77,6 @@ function Register() {
           </Link>
         </div>
 
-        {/* Header */}
         <div className="text-center mt-2">
            <div className="mx-auto h-12 w-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center mb-4">
              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-7 h-7">
@@ -95,7 +91,6 @@ function Register() {
           </p>
         </div>
 
-        {/* Form Register */}
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div className="space-y-4">
             <div>
@@ -169,7 +164,6 @@ function Register() {
           </div>
         </form>
         
-        {/* Footer Link */}
         <div className="flex items-center justify-center pt-2">
           <div className="text-sm text-gray-600">
             Đã có tài khoản?{" "}
