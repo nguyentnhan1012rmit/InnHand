@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "react-toastify";
+import { db } from "../firebaseConfig";
+import { doc, setDoc } from "firebase/firestore";
 
 function Register() {
   const [email, setEmail] = useState("");
@@ -14,24 +16,38 @@ function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // Validation
     if (!email || !password || !confirmPassword) {
-      return toast.error("Vui lòng nhập đầy đủ thông tin!");
+      return toast.error("Vui lòng nhập đầy đủ thông tin");
     }
 
     if (password !== confirmPassword) {
-      return toast.error("Mật khẩu xác nhận không khớp!");
+      return toast.error("Mật khẩu xác nhận không khớp");
     }
 
     if (password.length < 6) {
-      return toast.warning("Mật khẩu phải có ít nhất 6 ký tự.");
+      return toast.warning("Mật khẩu phải có ít nhất 6 ký tự");
     }
 
     try {
       setLoading(true);
-      await signup(email, password);
-      toast.success("Đăng ký tài khoản thành công!");
-      navigate("/manage"); // Chuyển hướng ngay vào trang quản lý
+      
+      const userCredential = await signup(email, password);
+      const user = userCredential.user;
+
+      // Lưu thông tin User
+      await setDoc(doc(db, "users", user.uid), {
+        uid: user.uid,
+        email: user.email,
+        role: "user",
+        createdAt: new Date(),
+        displayName: ""
+      });
+
+      toast.success("Đăng ký tài khoản thành công");
+      
+      // LOGIC MỚI: Chuyển về Trang chủ (Landing Page)
+      navigate("/"); 
+      
     } catch (error) {
       console.error("Lỗi đăng ký:", error);
       let message = "Đăng ký thất bại.";
@@ -48,63 +64,83 @@ function Register() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-lg border border-gray-100">
+      {/* Card Container */}
+      <div className="max-w-md w-full space-y-8 bg-white p-10 rounded-xl shadow-lg border border-gray-100 relative">
         
-        {/* Header */}
-        <div className="text-center">
-          <Link to="/" className="flex justify-center items-center gap-2 mb-2">
-             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-10 h-10 text-indigo-600">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 21v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21m0 0h4.5V3.545M12.75 21h7.5V10.75M2.25 21h1.5m18 0h-18M2.25 9l4.5-1.636M18.75 3l-1.5.545m0 6.205 3 1m1.5.5-1.5-.5M6.75 7.364V3h-3v18m3-13.636 10.5-3.819" />
-              </svg>
+        {/* Nút Quay lại */}
+        <div className="absolute top-4 left-4">
+          <Link 
+            to="/" 
+            className="flex items-center justify-center p-2 text-gray-400 hover:text-indigo-600 hover:bg-gray-50 rounded-full transition-all duration-200"
+            title="Trở về trang chủ"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+            </svg>
           </Link>
-          <h2 className="mt-2 text-3xl font-extrabold text-gray-900">
-            Tạo tài khoản mới
+        </div>
+
+        {/* Header */}
+        <div className="text-center mt-2">
+           <div className="mx-auto h-12 w-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center mb-4">
+             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-7 h-7">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z" />
+              </svg>
+          </div>
+          <h2 className="text-3xl font-bold text-gray-900 tracking-tight">
+            Tạo tài khoản
           </h2>
           <p className="mt-2 text-sm text-gray-600">
-            Bắt đầu quản lý nhà trọ chuyên nghiệp ngay hôm nay
+            Bắt đầu quản lý nhà trọ chuyên nghiệp
           </p>
         </div>
 
         {/* Form Register */}
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="rounded-md shadow-sm -space-y-px">
+          <div className="space-y-4">
             <div>
-              <label htmlFor="email-address" className="sr-only">Email</label>
+              <label htmlFor="email-address" className="block text-sm font-medium text-gray-700 mb-1">
+                Địa chỉ Email
+              </label>
               <input
                 id="email-address"
                 name="email"
                 type="email"
                 autoComplete="email"
                 required
-                className="appearance-none rounded-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm transition ease-in-out duration-150"
-                placeholder="Địa chỉ Email"
+                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-200"
+                placeholder="vidu@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
             <div>
-              <label htmlFor="password" className="sr-only">Mật khẩu</label>
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+                Mật khẩu
+              </label>
               <input
                 id="password"
                 name="password"
                 type="password"
                 autoComplete="new-password"
                 required
-                className="appearance-none rounded-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm transition ease-in-out duration-150"
-                placeholder="Mật khẩu"
+                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-200"
+                placeholder="Ít nhất 6 ký tự"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
             <div>
-              <label htmlFor="confirm-password" className="sr-only">Xác nhận mật khẩu</label>
+              <label htmlFor="confirm-password" className="block text-sm font-medium text-gray-700 mb-1">
+                Xác nhận mật khẩu
+              </label>
               <input
                 id="confirm-password"
                 name="confirm-password"
                 type="password"
                 autoComplete="new-password"
                 required
-                className="appearance-none rounded-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm transition ease-in-out duration-150"
+                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-200"
                 placeholder="Nhập lại mật khẩu"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -116,7 +152,7 @@ function Register() {
             <button
               type="submit"
               disabled={loading}
-              className={`group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
+              className={`w-full flex justify-center py-3 px-4 border border-transparent text-sm font-bold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out shadow-sm ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
               {loading ? (
                 <span className="flex items-center">
@@ -133,11 +169,11 @@ function Register() {
           </div>
         </form>
         
-        {/* Footer Link: Login */}
-        <div className="flex items-center justify-center">
-          <div className="text-sm">
-            <span className="text-gray-600">Đã có tài khoản? </span>
-            <Link to="/login" className="font-medium text-indigo-600 hover:text-indigo-500 hover:underline">
+        {/* Footer Link */}
+        <div className="flex items-center justify-center pt-2">
+          <div className="text-sm text-gray-600">
+            Đã có tài khoản?{" "}
+            <Link to="/login" className="font-bold text-indigo-600 hover:text-indigo-500 hover:underline">
               Đăng nhập ngay
             </Link>
           </div>

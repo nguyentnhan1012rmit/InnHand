@@ -13,8 +13,10 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { toast } from "react-toastify";
 import { formatCurrency, unformatCurrency } from "../utils/formatters";
+import { useAuth } from "../context/AuthContext"; // <--- Import Auth
 
 function BillingCalculator() {
+  const { currentUser } = useAuth(); // <--- Lấy user
   const [houses, setHouses] = useState([]);
   const [selectedHouseId, setSelectedHouseId] = useState("");
   const [houseData, setHouseData] = useState(null);
@@ -36,7 +38,6 @@ function BillingCalculator() {
 
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Xử lý nhập tiền điều chỉnh
   const handleFormattedInputChange = (input) => {
     setAdjustmentAmountFormatted(input);
     const raw = unformatCurrency(input);
@@ -44,10 +45,13 @@ function BillingCalculator() {
     setAdjustmentAmount(isNaN(parsed) ? 0 : parsed);
   };
 
+  // --- LỌC NHÀ TRỌ THEO USER ---
   useEffect(() => {
     const fetchHouses = async () => {
+      if (!currentUser) return;
       try {
-        const snapshot = await getDocs(collection(db, "boarding_houses"));
+        const q = query(collection(db, "boarding_houses"), where('ownerId', '==', currentUser.uid));
+        const snapshot = await getDocs(q);
         const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
         setHouses(data);
       } catch (error) {
@@ -55,7 +59,7 @@ function BillingCalculator() {
       }
     };
     fetchHouses();
-  }, []);
+  }, [currentUser]);
 
   useEffect(() => {
     const fetchRooms = async () => {
@@ -132,7 +136,6 @@ function BillingCalculator() {
 
     setIsProcessing(true);
     try {
-      // 1. Chuẩn bị dữ liệu hóa đơn
       const billData = {
         houseId: selectedHouseId,
         roomId: selectedRoom.id,
@@ -153,7 +156,6 @@ function BillingCalculator() {
         nam: nam,
       };
 
-      // 2. KIỂM TRA TRÙNG LẶP (Logic mới thêm vào)
       const qCheck = query(
         collection(db, "bills"),
         where("houseId", "==", selectedHouseId),
@@ -165,7 +167,6 @@ function BillingCalculator() {
       const snapshotCheck = await getDocs(qCheck);
 
       if (!snapshotCheck.empty) {
-        // Nếu đã có hóa đơn -> Hỏi xác nhận
         const confirmUpdate = window.confirm(
           `CẢNH BÁO: Phòng ${selectedRoom.soPhong} đã có hóa đơn trong tháng ${thang}/${nam}.\n\nBạn có muốn CẬP NHẬT (Ghi đè) hóa đơn cũ bằng số liệu mới này không?`
         );
@@ -176,16 +177,14 @@ function BillingCalculator() {
           return;
         }
 
-        // Người dùng chọn OK -> Cập nhật hóa đơn cũ
         const oldBillId = snapshotCheck.docs[0].id;
         await updateDoc(doc(db, "bills", oldBillId), {
           ...billData,
-          updatedAt: new Date() // Ghi lại thời gian cập nhật
+          updatedAt: new Date() 
         });
         toast.success("Đã cập nhật lại hóa đơn cũ thành công!");
 
       } else {
-        // Chưa có hóa đơn -> Tạo mới
         await addDoc(collection(db, "bills"), {
           ...billData,
           createdAt: new Date()
@@ -193,13 +192,11 @@ function BillingCalculator() {
         toast.success("Đã tạo hóa đơn mới thành công!");
       }
 
-      // 3. Cập nhật chỉ số mới vào thông tin phòng (Luôn thực hiện để đồng bộ)
       await updateDoc(doc(db, "rooms", selectedRoom.id), {
         chiSoDienCu: parseFloat(chiSoDienMoi),
         chiSoNuocCu: parseFloat(chiSoNuocMoi),
       });
 
-      // Reset state
       setTongTien(null);
       setChiSoDienMoi("");
       setChiSoNuocMoi("");
@@ -254,6 +251,9 @@ function BillingCalculator() {
               <option key={house.id} value={house.id}>{house.tenNhaTro}</option>
             ))}
           </select>
+          {houses.length === 0 && (
+            <p className="text-xs text-red-500 mt-1">Bạn chưa có nhà trọ nào.</p>
+          )}
         </div>
       </div>
 
@@ -390,7 +390,6 @@ function BillingCalculator() {
       {tongTien && (
         <div className="border-t-2 border-dashed border-gray-300 pt-6 animate-fade-in-up">
           <div className="bg-gray-50 border border-gray-200 rounded-xl p-6 shadow-sm relative overflow-hidden">
-            {/* Decorative Receipt jagged edge - optional */}
             <h5 className="text-xl font-bold text-gray-800 text-center mb-6 pb-2 border-b border-gray-300 tracking-tight">
               HÓA ĐƠN TẠM TÍNH {thang}/{nam}
             </h5>

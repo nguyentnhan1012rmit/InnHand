@@ -12,8 +12,10 @@ import {
 } from 'firebase/firestore';
 import { toast } from 'react-toastify';
 import { formatCurrency, unformatCurrency } from '../utils/formatters';
+import { useAuth } from '../context/AuthContext';
 
 function ManageBoardingHouse() {
+  const { currentUser } = useAuth(); // Lấy user hiện tại để lọc dữ liệu
   const [houses, setHouses] = useState([]);
   const [selectedHouseId, setSelectedHouseId] = useState('');
   const [houseForm, setHouseForm] = useState({ tenNhaTro: '', phiRac: '', phiInternet: '', giaDien: '', giaNuoc: '', ngayTinhTien: '' });
@@ -29,14 +31,24 @@ function ManageBoardingHouse() {
   const [loadingHouse, setLoadingHouse] = useState(false);
   const [loadingRoom, setLoadingRoom] = useState(false);
 
-  useEffect(() => {
-    const fetchHouses = async () => {
-      const snapshot = await getDocs(collection(db, 'boarding_houses'));
+  // --- LOGIC LẤY DANH SÁCH NHÀ TRỌ (Chỉ lấy của User đang đăng nhập) ---
+  const fetchHouses = async () => {
+    if (!currentUser) return;
+    try {
+      // Query: select * from boarding_houses where ownerId == currentUser.uid
+      const q = query(collection(db, 'boarding_houses'), where('ownerId', '==', currentUser.uid));
+      const snapshot = await getDocs(q);
       const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
       setHouses(data);
-    };
+    } catch (error) {
+      console.error("Lỗi tải danh sách nhà:", error);
+      toast.error("Không thể tải danh sách nhà trọ.");
+    }
+  };
+
+  useEffect(() => {
     fetchHouses();
-  }, []);
+  }, [currentUser]);
 
   useEffect(() => {
     if (!selectedHouseId) return;
@@ -215,12 +227,16 @@ function ManageBoardingHouse() {
 
   return (
     <div className="max-w-6xl mx-auto">
-      <h2 className="page-title">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
-        </svg>
-        Quản lý & Cấu hình
-      </h2>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="page-title mb-0 border-b-0">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+          </svg>
+          Quản lý & Cấu hình
+        </h2>
+        
+        {/* Đã xóa nút "Đồng bộ dữ liệu cũ" ở đây */}
+      </div>
 
       <div className="section-card mb-6">
         <label className="form-label text-lg">Chọn nhà trọ cần quản lý</label>
@@ -232,6 +248,11 @@ function ManageBoardingHouse() {
           <option value="">-- Chọn nhà trọ --</option>
           {houses.map(h => <option key={h.id} value={h.id}>{h.tenNhaTro}</option>)}
         </select>
+        {houses.length === 0 && (
+          <p className="text-sm text-gray-500 mt-2">
+            Bạn chưa có nhà trọ nào. Hãy vào menu <b>Tạo mới</b> để thêm.
+          </p>
+        )}
       </div>
 
       {selectedHouseId && (
@@ -328,7 +349,7 @@ function ManageBoardingHouse() {
                 ))}
             </select>
 
-            {/* FORM THÊM PHÒNG MỚI ĐÃ SỬA LABEL */}
+            {/* FORM THÊM PHÒNG MỚI */}
             {isAddingRoom && (
               <div className="animate-fade-in bg-emerald-50 p-4 rounded-xl border border-emerald-100">
                 <div className="flex justify-between items-center mb-3">

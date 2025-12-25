@@ -14,8 +14,8 @@ function LandingPage() {
   return (
     <div className="bg-white font-sans text-gray-900 overflow-hidden">
       
-      {/* 1. HERO SECTION: Modern Split Layout */}
-      <div className="relative bg-gradient-to-br from-indigo-50 to-white pt-16 pb-20 lg:pt-32 lg:pb-28 overflow-hidden">
+      {/* 1. HERO SECTION: Nền trắng nhưng vẫn giữ Deco Blobs */}
+      <div className="relative bg-white pt-16 pb-20 lg:pt-32 lg:pb-28 overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="lg:grid lg:grid-cols-12 lg:gap-8 items-center">
             
@@ -40,7 +40,7 @@ function LandingPage() {
                     </Link>
                     <Link
                       to="/invoices"
-                      className="w-full sm:w-auto px-8 py-3 border border-transparent text-base font-medium rounded-md text-indigo-700 bg-indigo-100 hover:bg-indigo-200 transition md:py-4 md:text-lg md:px-10 text-center"
+                      className="w-full sm:w-auto px-8 py-3 border border-transparent text-base font-medium rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition md:py-4 md:text-lg md:px-10 text-center"
                     >
                       Xem hóa đơn
                     </Link>
@@ -56,7 +56,7 @@ function LandingPage() {
                     </Link>
                     <Link
                       to="/login"
-                      className="w-full sm:w-auto px-8 py-3 border border-transparent text-base font-medium rounded-md text-indigo-700 bg-indigo-100 hover:bg-indigo-200 transition md:py-4 md:text-lg md:px-10 text-center"
+                      className="w-full sm:w-auto px-8 py-3 border border-transparent text-base font-medium rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition md:py-4 md:text-lg md:px-10 text-center"
                     >
                       Đăng nhập
                     </Link>
@@ -65,7 +65,7 @@ function LandingPage() {
               </div>
             </div>
 
-            {/* Cột phải: Visual minh họa (CSS Mockup) */}
+            {/* Cột phải: Visual minh họa + Deco Blobs */}
             <div className="mt-12 relative sm:max-w-lg sm:mx-auto lg:mt-0 lg:max-w-none lg:mx-0 lg:col-span-6 lg:flex lg:items-center">
               <div className="relative mx-auto w-full rounded-lg shadow-lg lg:max-w-md">
                 <div className="relative block w-full bg-white rounded-lg overflow-hidden border border-gray-200 shadow-2xl transform rotate-2 hover:rotate-0 transition duration-500">
@@ -95,7 +95,8 @@ function LandingPage() {
                     </div>
                   </div>
                 </div>
-                {/* Decorative blob */}
+                
+                {/* --- ĐÃ KHÔI PHỤC CÁC HỌA TIẾT TRANG TRÍ (BLOBS) --- */}
                 <div className="absolute -top-10 -right-10 w-40 h-40 bg-indigo-300 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob"></div>
                 <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-purple-300 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob animation-delay-2000"></div>
               </div>
@@ -182,7 +183,7 @@ function LandingPage() {
 
           {/* Feature 2: Image Left, Text Right (Desktop) */}
           <div className="relative lg:grid lg:grid-cols-2 lg:gap-16 items-center">
-            {/* Visual Column (Order 2 on Mobile, Order 1 on Desktop) */}
+            {/* Visual Column */}
             <div className="relative mt-10 lg:mt-0 order-2 lg:order-1">
                <div className="bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl shadow-2xl p-6 text-white transform -rotate-2 hover:rotate-0 transition duration-500">
                  <div className="text-center font-bold text-xl mb-4 border-b border-white/20 pb-4">PHIẾU BÁO TIỀN PHÒNG</div>
@@ -200,7 +201,7 @@ function LandingPage() {
                </div>
             </div>
 
-            {/* Text Column (Order 1 on Mobile, Order 2 on Desktop) */}
+            {/* Text Column */}
             <div className="mb-10 lg:mb-0 order-1 lg:order-2">
                <div className="flex items-center justify-center h-12 w-12 rounded-md bg-indigo-500 text-white mb-4 shadow-lg">
                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>
@@ -234,12 +235,12 @@ function LandingPage() {
             
             {/* Question 1 */}
             <div className="border border-gray-200 rounded-lg overflow-hidden">
-              <button onClick={() => toggleFaq(1)} className="w-full px-6 py-4 text-left bg-gray-50 hover:bg-gray-100 flex justify-between items-center focus:outline-none">
+              <button onClick={() => toggleFaq(1)} className="w-full px-6 py-4 text-left bg-gray-50 hover:bg-gray-100 flex justify-between items-center focus:outline-none transition-colors">
                 <span className="font-semibold text-gray-800">Phần mềm có miễn phí không?</span>
-                <span className="text-indigo-500 text-xl">{openFaq === 1 ? '−' : '+'}</span>
+                <span className="text-indigo-500 text-xl font-bold">{openFaq === 1 ? '−' : '+'}</span>
               </button>
               {openFaq === 1 && (
-                <div className="px-6 py-4 text-gray-600 animate-fade-in">
+                <div className="px-6 py-4 text-gray-600 border-t border-gray-100 bg-gray-50 animate-fade-in">
                   Hiện tại phần mềm hoàn toàn miễn phí cho các chức năng cơ bản như tính tiền, xuất hóa đơn và quản lý phòng.
                 </div>
               )}
@@ -247,12 +248,12 @@ function LandingPage() {
 
             {/* Question 2 */}
             <div className="border border-gray-200 rounded-lg overflow-hidden">
-              <button onClick={() => toggleFaq(2)} className="w-full px-6 py-4 text-left bg-gray-50 hover:bg-gray-100 flex justify-between items-center focus:outline-none">
+              <button onClick={() => toggleFaq(2)} className="w-full px-6 py-4 text-left bg-gray-50 hover:bg-gray-100 flex justify-between items-center focus:outline-none transition-colors">
                 <span className="font-semibold text-gray-800">Dữ liệu của tôi có bị mất không?</span>
-                <span className="text-indigo-500 text-xl">{openFaq === 2 ? '−' : '+'}</span>
+                <span className="text-indigo-500 text-xl font-bold">{openFaq === 2 ? '−' : '+'}</span>
               </button>
               {openFaq === 2 && (
-                <div className="px-6 py-4 text-gray-600 animate-fade-in">
+                <div className="px-6 py-4 text-gray-600 border-t border-gray-100 bg-gray-50 animate-fade-in">
                   Dữ liệu được lưu trữ an toàn trên hệ thống Cloud của Google (Firebase). Bạn có thể truy cập từ bất kỳ thiết bị nào.
                 </div>
               )}
@@ -260,12 +261,12 @@ function LandingPage() {
 
             {/* Question 3 */}
             <div className="border border-gray-200 rounded-lg overflow-hidden">
-              <button onClick={() => toggleFaq(3)} className="w-full px-6 py-4 text-left bg-gray-50 hover:bg-gray-100 flex justify-between items-center focus:outline-none">
+              <button onClick={() => toggleFaq(3)} className="w-full px-6 py-4 text-left bg-gray-50 hover:bg-gray-100 flex justify-between items-center focus:outline-none transition-colors">
                 <span className="font-semibold text-gray-800">Tôi có thể quản lý nhiều nhà trọ cùng lúc không?</span>
-                <span className="text-indigo-500 text-xl">{openFaq === 3 ? '−' : '+'}</span>
+                <span className="text-indigo-500 text-xl font-bold">{openFaq === 3 ? '−' : '+'}</span>
               </button>
               {openFaq === 3 && (
-                <div className="px-6 py-4 text-gray-600 animate-fade-in">
+                <div className="px-6 py-4 text-gray-600 border-t border-gray-100 bg-gray-50 animate-fade-in">
                   Có. Hệ thống cho phép bạn tạo không giới hạn số lượng nhà trọ và phòng trọ khác nhau.
                 </div>
               )}
@@ -274,13 +275,12 @@ function LandingPage() {
         </div>
       </div>
 
-{/* 6. FOOTER (Đã chỉnh màu đồng bộ Indigo) */}
+{/* 6. FOOTER */}
       <footer className="bg-indigo-900 text-white border-t border-indigo-800">
         {/* Top Footer */}
         <div className="max-w-7xl mx-auto px-4 py-12 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8 border-b border-indigo-800">
           <div className="col-span-1 md:col-span-1">
              <div className="flex items-center gap-2 mb-4">
-                {/* Logo Icon màu trắng/sáng để nổi bật trên nền tối */}
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-8 h-8 text-indigo-300">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 21v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21m0 0h4.5V3.545M12.75 21h7.5V10.75M2.25 21h1.5m18 0h-18M2.25 9l4.5-1.636M18.75 3l-1.5.545m0 6.205 3 1m1.5.5-1.5-.5M6.75 7.364V3h-3v18m3-13.636 10.5-3.819" />
                 </svg>

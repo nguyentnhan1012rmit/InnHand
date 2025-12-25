@@ -13,20 +13,22 @@ function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    // Validate cơ bản
     if (!email || !password) {
-      return toast.error("Vui lòng nhập đầy đủ email và mật khẩu!");
+      return toast.error("Vui lòng nhập đầy đủ email và mật khẩu");
     }
 
     try {
       setLoading(true);
       await login(email, password);
-      toast.success("Đăng nhập thành công!");
-      navigate("/manage"); // Chuyển hướng đến trang quản lý sau khi đăng nhập
+      
+      toast.success("Đăng nhập thành công");
+      
+      // LOGIC MỚI: Chuyển về Trang chủ (Landing Page)
+      navigate("/"); 
+      
     } catch (error) {
       console.error("Lỗi đăng nhập:", error);
-      // Xử lý thông báo lỗi thân thiện hơn
-      let message = "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.";
+      let message = "Đăng nhập thất bại. Vui lòng kiểm tra lại.";
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
         message = "Email hoặc mật khẩu không chính xác.";
       } else if (error.code === 'auth/too-many-requests') {
@@ -40,50 +42,73 @@ function Login() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-lg border border-gray-100">
+      {/* Card Container */}
+      <div className="max-w-md w-full space-y-8 bg-white p-10 rounded-xl shadow-lg border border-gray-100 relative">
         
-        {/* Header: Logo & Title */}
-        <div className="text-center">
-          <Link to="/" className="flex justify-center items-center gap-2 mb-2">
-             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-10 h-10 text-indigo-600">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 21v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21m0 0h4.5V3.545M12.75 21h7.5V10.75M2.25 21h1.5m18 0h-18M2.25 9l4.5-1.636M18.75 3l-1.5.545m0 6.205 3 1m1.5.5-1.5-.5M6.75 7.364V3h-3v18m3-13.636 10.5-3.819" />
-              </svg>
+        {/* Nút Quay lại */}
+        <div className="absolute top-4 left-4">
+          <Link 
+            to="/" 
+            className="flex items-center justify-center p-2 text-gray-400 hover:text-indigo-600 hover:bg-gray-50 rounded-full transition-all duration-200"
+            title="Trở về trang chủ"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+            </svg>
           </Link>
-          <h2 className="mt-2 text-3xl font-extrabold text-gray-900">
+        </div>
+
+        {/* Header */}
+        <div className="text-center mt-2">
+          <div className="mx-auto h-12 w-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center mb-4">
+             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-7 h-7">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+              </svg>
+          </div>
+          <h2 className="text-3xl font-bold text-gray-900 tracking-tight">
             Đăng nhập
           </h2>
           <p className="mt-2 text-sm text-gray-600">
-            Chào mừng bạn quay trở lại hệ thống quản lý
+            Truy cập vào hệ thống quản lý
           </p>
         </div>
 
-        {/* Form Login */}
+        {/* Form */}
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="rounded-md shadow-sm -space-y-px">
+          <div className="space-y-4">
             <div>
-              <label htmlFor="email-address" className="sr-only">Email</label>
+              <label htmlFor="email-address" className="block text-sm font-medium text-gray-700 mb-1">
+                Địa chỉ Email
+              </label>
               <input
                 id="email-address"
                 name="email"
                 type="email"
                 autoComplete="email"
                 required
-                className="appearance-none rounded-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm transition ease-in-out duration-150"
-                placeholder="Địa chỉ Email"
+                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-200"
+                placeholder="vidu@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
             <div>
-              <label htmlFor="password" className="sr-only">Mật khẩu</label>
+              <div className="flex justify-between items-center mb-1">
+                <label htmlFor="password" className="block text-sm font-medium text-gray-700">
+                  Mật khẩu
+                </label>
+                <Link to="/forgot-password" className="text-sm font-medium text-indigo-600 hover:text-indigo-500">
+                  Quên mật khẩu?
+                </Link>
+              </div>
               <input
                 id="password"
                 name="password"
                 type="password"
                 autoComplete="current-password"
                 required
-                className="appearance-none rounded-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm transition ease-in-out duration-150"
-                placeholder="Mật khẩu"
+                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-200"
+                placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -94,7 +119,7 @@ function Login() {
             <button
               type="submit"
               disabled={loading}
-              className={`group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
+              className={`w-full flex justify-center py-3 px-4 border border-transparent text-sm font-bold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out shadow-sm ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
               {loading ? (
                 <span className="flex items-center">
@@ -111,11 +136,11 @@ function Login() {
           </div>
         </form>
         
-        {/* Footer Link: Register */}
-        <div className="flex items-center justify-center">
-          <div className="text-sm">
-            <span className="text-gray-600">Bạn chưa có tài khoản? </span>
-            <Link to="/register" className="font-medium text-indigo-600 hover:text-indigo-500 hover:underline">
+        {/* Footer Link */}
+        <div className="flex items-center justify-center pt-2">
+          <div className="text-sm text-gray-600">
+            Bạn chưa có tài khoản?{" "}
+            <Link to="/register" className="font-bold text-indigo-600 hover:text-indigo-500 hover:underline">
               Đăng ký ngay
             </Link>
           </div>
