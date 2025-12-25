@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 function LandingPage() {
   // State cho phần FAQ (Hỏi đáp)
   const [openFaq, setOpenFaq] = useState(null);
+  const { currentUser } = useAuth(); // Lấy thông tin user để đổi nút bấm
 
   const toggleFaq = (index) => {
     setOpenFaq(openFaq === index ? null : index);
@@ -27,18 +29,39 @@ function LandingPage() {
                 Không còn sổ sách rườm rà. Tự động tính tiền điện nước, lưu trữ hóa đơn online và gửi cho khách thuê chỉ trong 30 giây.
               </p>
               <div className="mt-8 sm:max-w-lg sm:mx-auto sm:text-center lg:text-left lg:mx-0 flex flex-col sm:flex-row gap-4">
-                <Link
-                  to="/create-house"
-                  className="w-full sm:w-auto px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-indigo-600 shadow-lg hover:bg-indigo-700 hover:shadow-xl transition md:py-4 md:text-lg md:px-10 text-center"
-                >
-                  ...
-                </Link>
-                <Link
-                  to="/calculate"
-                  className="w-full sm:w-auto px-8 py-3 border border-transparent text-base font-medium rounded-md text-indigo-700 bg-indigo-100 hover:bg-indigo-200 transition md:py-4 md:text-lg md:px-10 text-center"
-                >
-                  ...
-                </Link>
+                {currentUser ? (
+                  // --- Giao diện khi ĐÃ ĐĂNG NHẬP ---
+                  <>
+                    <Link
+                      to="/manage"
+                      className="w-full sm:w-auto px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-indigo-600 shadow-lg hover:bg-indigo-700 hover:shadow-xl transition md:py-4 md:text-lg md:px-10 text-center"
+                    >
+                      Vào trang quản lý
+                    </Link>
+                    <Link
+                      to="/invoices"
+                      className="w-full sm:w-auto px-8 py-3 border border-transparent text-base font-medium rounded-md text-indigo-700 bg-indigo-100 hover:bg-indigo-200 transition md:py-4 md:text-lg md:px-10 text-center"
+                    >
+                      Xem hóa đơn
+                    </Link>
+                  </>
+                ) : (
+                  // --- Giao diện khi CHƯA ĐĂNG NHẬP (Khách) ---
+                  <>
+                    <Link
+                      to="/register"
+                      className="w-full sm:w-auto px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-indigo-600 shadow-lg hover:bg-indigo-700 hover:shadow-xl transition md:py-4 md:text-lg md:px-10 text-center"
+                    >
+                      Đăng ký miễn phí
+                    </Link>
+                    <Link
+                      to="/login"
+                      className="w-full sm:w-auto px-8 py-3 border border-transparent text-base font-medium rounded-md text-indigo-700 bg-indigo-100 hover:bg-indigo-200 transition md:py-4 md:text-lg md:px-10 text-center"
+                    >
+                      Đăng nhập
+                    </Link>
+                  </>
+                )}
               </div>
             </div>
 
