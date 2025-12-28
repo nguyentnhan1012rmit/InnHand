@@ -11,21 +11,31 @@
 - **Chỉnh sửa:** Cập nhật đơn giá dịch vụ, sửa giá thuê từng phòng, cập nhật chỉ số điện/nước cũ nếu nhập sai.
 - **Xóa:** Xóa nhà trọ (kèm cảnh báo xóa toàn bộ dữ liệu phòng và hóa đơn liên quan).
 - **Cấu hình phòng:** Tùy chọn phòng có sử dụng Internet hay không.
+- **Giao diện đồng bộ:** Hiển thị số phòng dạng thẻ (Badge) nổi bật, bảng dữ liệu trực quan.
 
 ### 2. Tính Tiền & Hóa Đơn
-- **Tính toán tự động:** Nhập chỉ số mới -> Tự động tính tiền dựa trên đơn giá và chỉ số cũ.
-- **Cập nhật thông minh:** Tự động lưu chỉ số mới làm chỉ số cũ cho tháng sau.
+- **Tính toán linh hoạt:**
+  - **Nhập tay:** Chọn phòng và nhập chỉ số nhanh chóng.
+  - **Nhập Excel hàng loạt (Mới):** Tải file mẫu, điền số liệu và upload ngược lại. Hỗ trợ **Kéo & Thả (Drag & Drop)** file tiện lợi.
+- **Kiểm tra thông minh:** Hệ thống tự động quét và báo màu trạng thái:
+  - 🟢 **Hợp lệ:** Dữ liệu đúng.
+  - 🟡 **Cảnh báo:** Phòng chưa nhập chỉ số.
+  - 🔴 **Lỗi:** Chỉ số mới nhỏ hơn cũ hoặc thiếu lý do điều chỉnh.
+- **Cập nhật tự động:** Tự động lưu chỉ số mới làm chỉ số cũ cho tháng sau sau khi lưu hóa đơn.
 - **Điều chỉnh (Adjustment):** Thêm mục giảm giá hoặc phụ thu (phạt, đóng thêm...) vào hóa đơn.
-- **Lưu trữ:** Lưu lịch sử hóa đơn lên Cloud (Firebase).
 
 ### 3. Quản lý & Xuất Báo Cáo
-- **Bộ lọc:** Xem hóa đơn theo Nhà trọ, Tháng, Năm.
-- **Sắp xếp:** Sắp xếp danh sách theo Tên nhà, Số phòng, hoặc Thời gian.
-- **Thống kê:** Hiển thị tổng doanh thu theo điều kiện lọc.
+- **Bộ lọc & Sắp xếp:** Xem hóa đơn theo Nhà trọ/Tháng/Năm. Sắp xếp thông minh theo Tên nhà, Số phòng, hoặc Thời gian.
+- **Thống kê:** Hiển thị tổng doanh thu theo điều kiện lọc ngay trên giao diện.
 - **Xuất Excel:** Tải danh sách hóa đơn ra file `.xlsx` để lưu trữ.
 - **Xuất Ảnh hóa đơn:**
   - Tải ảnh từng hóa đơn (`.png`) để gửi Zalo/Messenger cho khách.
   - Tải toàn bộ hóa đơn của tháng dưới dạng file nén (`.zip`).
+
+### 4. Hệ Thống & Bảo Mật (Mới)
+- **Xác thực:** Đăng nhập, Đăng ký, Quên mật khẩu.
+- **Phân quyền:** Hệ thống phân chia quyền **Admin** (Quản trị viên) và **User** (Người dùng).
+- **Admin Dashboard:** Trang quản trị riêng biệt để quản lý danh sách tài khoản, xóa hoặc cấp quyền Admin cho người dùng khác.
 
 ---
 
@@ -34,12 +44,13 @@
 | Công nghệ | Vai trò |
 |---|---|
 | **React 19 + Vite** | Frontend Framework hiệu năng cao |
-| **Tailwind CSS v4** | Thiết kế giao diện hiện đại, Responsive |
+| **Tailwind CSS v4** | Thiết kế giao diện hiện đại, Responsive, Shadow & Badge styles |
 | **Firebase Firestore** | Cơ sở dữ liệu thời gian thực (NoSQL) |
-| **React Router** | Điều hướng trang |
+| **Firebase Auth** | Xác thực người dùng (Login/Register) |
+| **React Router** | Điều hướng trang & Bảo vệ Route (Private Routes) |
 | **html-to-image** | Chuyển đổi giao diện hóa đơn thành ảnh PNG |
 | **JSZip** | Nén nhiều ảnh hóa đơn thành file ZIP |
-| **XLSX (SheetJS)** | Xuất báo cáo ra Excel |
+| **XLSX (SheetJS)** | Đọc/Ghi file Excel (Import/Export dữ liệu) |
 | **React Toastify** | Thông báo trạng thái (Success/Error) đẹp mắt |
 
 ---
