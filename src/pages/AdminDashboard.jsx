@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { db } from "../firebaseConfig";
 import { collection, getDocs, deleteDoc, doc, updateDoc } from "firebase/firestore";
 import { useAuth } from "../context/AuthContext";
-import { Navigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
 function AdminDashboard() {
@@ -10,7 +9,7 @@ function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Hàm lấy danh sách user
+  // --- LẤY DANH SÁCH USER ---
   const fetchUsers = async () => {
     try {
       setLoading(true);
@@ -32,7 +31,7 @@ function AdminDashboard() {
     fetchUsers();
   }, []);
 
-  // Hàm cập nhật vai trò
+  // --- CẬP NHẬT VAI TRÒ ---
   const handleUpdateRole = async (userId, newRole) => {
     const targetUser = users.find(u => u.id === userId);
     if (targetUser?.email === 'admin@admin.com') {
@@ -53,19 +52,19 @@ function AdminDashboard() {
     }
   };
 
-  // Hàm xóa user
+  // --- XÓA USER ---
   const handleDeleteUser = async (userId) => {
     const targetUser = users.find(u => u.id === userId);
     if (targetUser?.email === 'admin@admin.com') {
       return toast.error("Không thể xóa tài khoản Super Admin!");
     }
 
-    if (!window.confirm("Bạn có chắc muốn xóa thông tin người dùng này khỏi cơ sở dữ liệu?")) return;
+    if (!window.confirm("CẢNH BÁO: Xóa người dùng này sẽ xóa vĩnh viễn quyền truy cập của họ.\nBạn có chắc chắn không?")) return;
     
     try {
       await deleteDoc(doc(db, "users", userId));
       setUsers(users.filter(user => user.id !== userId));
-      toast.success("Đã xóa thông tin người dùng");
+      toast.success("Đã xóa người dùng khỏi hệ thống");
     } catch (error) {
       console.error("Lỗi xóa user:", error);
       toast.error("Lỗi khi xóa người dùng");
@@ -74,87 +73,101 @@ function AdminDashboard() {
 
   return (
     <div className="max-w-6xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <div className="p-2 bg-indigo-100 rounded-lg text-indigo-600">
-           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
-            </svg>
-        </div>
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Quản lý người dùng</h2>
-          <p className="text-sm text-gray-500">Danh sách tất cả tài khoản trong hệ thống</p>
+      {/* HEADER ĐỒNG BỘ */}
+      <div className="flex flex-col md:flex-row justify-between items-center mb-6 border-b pb-4">
+        <h2 className="page-title border-none mb-0">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600 inline-block mr-2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
+          </svg>
+          Quản trị hệ thống
+        </h2>
+        <div className="text-sm text-gray-500 font-medium bg-gray-100 px-3 py-1 rounded-full">
+            Tổng số: <b className="text-indigo-600">{users.length}</b> tài khoản
         </div>
       </div>
 
-      {/* Danh sách Users */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
+      {/* DANH SÁCH USERS */}
+      <div className="section-card p-0 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Người dùng</th>
-                <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Vai trò</th>
+                <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Thông tin người dùng</th>
+                <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Phân quyền</th>
                 <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Ngày tham gia</th>
-                <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Hành động</th>
+                <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider w-24">Tác vụ</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
-                 <tr><td colSpan="4" className="text-center py-8 text-gray-500">Đang tải dữ liệu...</td></tr>
-              ) : users.length === 0 ? (
                  <tr>
                     <td colSpan="4" className="text-center py-12">
-                      <p className="text-gray-500">Chưa có dữ liệu người dùng.</p>
+                        <div className="inline-block animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-indigo-600 mb-2"></div>
+                        <p className="text-gray-500 text-sm">Đang tải dữ liệu...</p>
+                    </td>
+                 </tr>
+              ) : users.length === 0 ? (
+                 <tr>
+                    <td colSpan="4" className="text-center py-12 text-gray-500 italic">
+                      Chưa có dữ liệu người dùng.
                     </td>
                  </tr>
               ) : (
                 users.map((user) => (
-                  <tr key={user.id} className="hover:bg-gray-50 transition-colors">
+                  <tr key={user.id} className="hover:bg-gray-50 transition-colors group">
+                    {/* INFO USER */}
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="flex-shrink-0 h-10 w-10">
-                          <div className="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold border border-indigo-200 uppercase">
-                             {user.email ? user.email.charAt(0) : "U"}
+                          <div className={`h-10 w-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm
+                            ${user.role === 'admin' ? 'bg-gradient-to-br from-purple-500 to-indigo-600' : 'bg-gradient-to-br from-emerald-400 to-teal-500'}
+                          `}>
+                             {user.email ? user.email.charAt(0).toUpperCase() : "U"}
                           </div>
                         </div>
                         <div className="ml-4">
-                          <div className="text-sm font-medium text-gray-900">{user.displayName || "Chưa đặt tên"}</div>
-                          <div className="text-xs text-gray-500">{user.email}</div>
+                          <div className="text-sm font-bold text-gray-900">{user.displayName || "Chưa đặt tên"}</div>
+                          <div className="text-xs text-gray-500 font-medium">{user.email}</div>
                         </div>
                       </div>
                     </td>
                     
-                    {/* Cột Vai trò (Đã sửa CSS để canh giữa chuẩn) */}
+                    {/* ROLE SELECTOR (STYLE BADGE) */}
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="relative inline-block w-24">
+                      <div className="relative inline-block group-hover:scale-105 transition-transform duration-200">
                         <select
                           value={user.role || 'user'}
                           onChange={(e) => handleUpdateRole(user.id, e.target.value)}
-                          className={`w-full text-xs font-bold rounded-full py-1.5 border focus:outline-none cursor-pointer appearance-none text-center transition-colors shadow-sm ${
-                            user.role === 'admin' 
-                              ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100' 
-                              : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100'
-                          }`}
-                          style={{ textAlignLast: 'center' }}
+                          className={`appearance-none cursor-pointer pl-4 pr-8 py-1.5 rounded-full text-xs font-bold border focus:outline-none focus:ring-2 focus:ring-offset-1 transition-all shadow-sm
+                            ${user.role === 'admin' 
+                              ? 'bg-purple-50 text-purple-700 border-purple-200 focus:ring-purple-500' 
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200 focus:ring-emerald-500'
+                            }`}
                         >
-                          <option value="user">User</option>
-                          <option value="admin">Admin</option>
+                          <option value="user">Người dùng (User)</option>
+                          <option value="admin">Quản trị viên (Admin)</option>
                         </select>
+                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                          <svg className="fill-current h-3 w-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
+                        </div>
                       </div>
                     </td>
 
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
+                    {/* DATE */}
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 text-center font-medium">
                       {user.createdAt?.toDate ? new Date(user.createdAt.toDate()).toLocaleDateString('vi-VN') : "N/A"}
                     </td>
                     
+                    {/* ACTION DELETE */}
                     <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
                       <button 
                         onClick={() => handleDeleteUser(user.id)}
-                        className="text-red-600 hover:text-red-900 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded transition font-semibold"
-                        title="Xóa khỏi danh sách quản lý"
+                        className="text-red-500 bg-red-50 hover:bg-red-100 hover:text-red-700 p-2 rounded-lg transition-colors"
+                        title="Xóa người dùng này"
                       >
-                        Xóa
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                        </svg>
                       </button>
                     </td>
                   </tr>

@@ -15,27 +15,26 @@ import { formatCurrency, unformatCurrency } from '../utils/formatters';
 import { useAuth } from '../context/AuthContext';
 
 function ManageBoardingHouse() {
-  const { currentUser } = useAuth(); // Lấy user hiện tại để lọc dữ liệu
+  const { currentUser } = useAuth();
   const [houses, setHouses] = useState([]);
   const [selectedHouseId, setSelectedHouseId] = useState('');
   const [houseForm, setHouseForm] = useState({ tenNhaTro: '', phiRac: '', phiInternet: '', giaDien: '', giaNuoc: '', ngayTinhTien: '' });
 
   const [rooms, setRooms] = useState([]);
   const [selectedRoomId, setSelectedRoomId] = useState('');
-  const [roomForm, setRoomForm] = useState({ giaPhong: '', chiSoDienCu: '', chiSoNuocCu: '', khongInternet: false });
+  const [roomForm, setRoomForm] = useState({ giaPhong: '', chiSoDienCu: '', chiSoNuocCu: '', khongInternet: false, soPhong: '' });
 
-  // State cho thêm phòng mới
+  // State thêm phòng
   const [isAddingRoom, setIsAddingRoom] = useState(false);
   const [newRoomForm, setNewRoomForm] = useState({ soPhong: '', giaPhong: '', chiSoDien: '', chiSoNuoc: '' });
 
   const [loadingHouse, setLoadingHouse] = useState(false);
   const [loadingRoom, setLoadingRoom] = useState(false);
 
-  // --- LOGIC LẤY DANH SÁCH NHÀ TRỌ (Chỉ lấy của User đang đăng nhập) ---
+  // --- LẤY DATA NHÀ ---
   const fetchHouses = async () => {
     if (!currentUser) return;
     try {
-      // Query: select * from boarding_houses where ownerId == currentUser.uid
       const q = query(collection(db, 'boarding_houses'), where('ownerId', '==', currentUser.uid));
       const snapshot = await getDocs(q);
       const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
@@ -50,6 +49,7 @@ function ManageBoardingHouse() {
     fetchHouses();
   }, [currentUser]);
 
+  // --- LẤY DATA PHÒNG ---
   useEffect(() => {
     if (!selectedHouseId) return;
     const house = houses.find(h => h.id === selectedHouseId);
@@ -82,6 +82,7 @@ function ManageBoardingHouse() {
     const room = rooms.find(r => r.id === roomId);
     if (room) {
       setRoomForm({
+        soPhong: room.soPhong || '',
         giaPhong: room.giaPhong || '',
         chiSoDienCu: room.chiSoDienCu || '',
         chiSoNuocCu: room.chiSoNuocCu || '',
@@ -90,8 +91,9 @@ function ManageBoardingHouse() {
     }
   };
 
+  // --- ACTIONS NHÀ ---
   const handleUpdateHouse = async () => {
-    if (!window.confirm("Bạn có chắc muốn cập nhật thông tin nhà trọ này?")) return;
+    if (!window.confirm("Cập nhật thông tin nhà trọ?")) return;
     try {
       setLoadingHouse(true);
       await updateDoc(doc(db, 'boarding_houses', selectedHouseId), {
@@ -101,9 +103,9 @@ function ManageBoardingHouse() {
         giaDien: parseInt(houseForm.giaDien),
         giaNuoc: parseInt(houseForm.giaNuoc)
       });
-      toast.success('Đã cập nhật thông tin nhà trọ');
+      toast.success('Đã cập nhật nhà trọ!');
     } catch (err) {
-      toast.error('Lỗi khi lưu nhà trọ');
+      toast.error('Lỗi khi lưu.');
       console.error(err);
     } finally {
       setLoadingHouse(false);
@@ -111,7 +113,7 @@ function ManageBoardingHouse() {
   };
 
   const handleDeleteHouse = async () => {
-    if (!window.confirm("CẢNH BÁO: Bạn có chắc muốn xóa nhà trọ này?\nTất cả phòng và hóa đơn liên quan sẽ bị xóa vĩnh viễn!")) return;
+    if (!window.confirm("CẢNH BÁO: Xóa nhà trọ sẽ xóa vĩnh viễn tất cả phòng và hóa đơn!\nBạn chắc chắn chứ?")) return;
     try {
       setLoadingHouse(true);
       const batch = writeBatch(db);
@@ -127,21 +129,21 @@ function ManageBoardingHouse() {
       batch.delete(doc(db, 'boarding_houses', selectedHouseId));
 
       await batch.commit();
-
       setHouses(houses.filter(h => h.id !== selectedHouseId));
       setSelectedHouseId('');
       setRooms([]);
-      toast.success('Đã xóa hoàn toàn nhà trọ!');
+      toast.success('Đã xóa nhà trọ thành công!');
     } catch (err) {
-      toast.error('Lỗi khi xóa nhà trọ');
+      toast.error('Lỗi khi xóa.');
       console.error(err);
     } finally {
       setLoadingHouse(false);
     }
   };
 
+  // --- ACTIONS PHÒNG ---
   const handleUpdateRoom = async () => {
-    if (!window.confirm("Bạn có chắc muốn cập nhật thông tin phòng này?")) return;
+    if (!window.confirm("Cập nhật thông tin phòng này?")) return;
     try {
       setLoadingRoom(true);
       await updateDoc(doc(db, 'rooms', selectedRoomId), {
@@ -150,18 +152,17 @@ function ManageBoardingHouse() {
         chiSoDienCu: parseFloat(roomForm.chiSoDienCu),
         chiSoNuocCu: parseFloat(roomForm.chiSoNuocCu)
       });
-      toast.success('Đã cập nhật thông tin phòng');
-      fetchRooms(selectedHouseId);
+      toast.success('Đã cập nhật phòng!');
+      fetchRooms(selectedHouseId); // Refresh để list cập nhật nếu cần
     } catch (err) {
-      toast.error('Lỗi khi lưu phòng');
+      toast.error('Lỗi khi lưu phòng.');
     } finally {
       setLoadingRoom(false);
     }
   };
 
   const handleDeleteSingleRoom = async () => {
-    if (!window.confirm("CẢNH BÁO: Xóa phòng này sẽ xóa luôn tất cả hóa đơn lịch sử của nó.\nBạn có chắc chắn không?")) return;
-    
+    if (!window.confirm("CẢNH BÁO: Xóa phòng sẽ xóa luôn lịch sử hóa đơn của nó.\nTiếp tục?")) return;
     try {
       setLoadingRoom(true);
       const batch = writeBatch(db);
@@ -171,13 +172,12 @@ function ManageBoardingHouse() {
       batch.delete(doc(db, 'rooms', selectedRoomId));
       await batch.commit();
       
-      toast.success("Đã xóa phòng thành công");
+      toast.success("Đã xóa phòng!");
       setSelectedRoomId('');
       fetchRooms(selectedHouseId);
-
     } catch (error) {
       console.error(error);
-      toast.error("Lỗi khi xóa phòng");
+      toast.error("Lỗi khi xóa phòng.");
     } finally {
       setLoadingRoom(false);
     }
@@ -189,9 +189,9 @@ function ManageBoardingHouse() {
       return;
     }
     
-    const isDuplicate = rooms.some(r => r.soPhong.toString() === newRoomForm.soPhong.toString());
+    const isDuplicate = rooms.some(r => String(r.soPhong) === String(newRoomForm.soPhong));
     if (isDuplicate) {
-      toast.error(`Phòng số ${newRoomForm.soPhong} đã tồn tại!`);
+      toast.error(`Phòng ${newRoomForm.soPhong} đã tồn tại!`);
       return;
     }
 
@@ -207,41 +207,40 @@ function ManageBoardingHouse() {
         createdAt: new Date()
       });
       
-      toast.success("Thêm phòng mới thành công!");
+      toast.success("Thêm phòng thành công!");
       setIsAddingRoom(false);
       setNewRoomForm({ soPhong: '', giaPhong: '', chiSoDien: '', chiSoNuoc: '' });
       fetchRooms(selectedHouseId);
     } catch (error) {
       console.error(error);
-      toast.error("Lỗi khi thêm phòng");
+      toast.error("Lỗi khi thêm phòng.");
     } finally {
       setLoadingRoom(false);
     }
   };
 
   const getSortKey = (soPhong) => {
-    if (soPhong === '12A') return 12.5;
-    const parsed = parseInt(soPhong.toString().replace(/\D/g, '')) || 0;
+    const parsed = parseInt(String(soPhong).replace(/\D/g, '')) || 0;
     return parsed;
   };
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="page-title mb-0 border-b-0">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600">
+    <div className="section-card max-w-6xl mx-auto">
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row justify-between items-center mb-6 border-b pb-4">
+        <h2 className="page-title border-none mb-0">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600 inline-block mr-2">
             <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
           </svg>
           Quản lý & Cấu hình
         </h2>
-        
-        {/* Đã xóa nút "Đồng bộ dữ liệu cũ" ở đây */}
       </div>
 
-      <div className="section-card mb-6">
-        <label className="form-label text-lg">Chọn nhà trọ cần quản lý</label>
+      {/* SELECT HOUSE */}
+      <div className="mb-8">
+        <label className="form-label text-base mb-2">Chọn nhà trọ cần quản lý</label>
         <select
-          className="form-input text-lg py-3"
+          className="form-input text-lg py-3 shadow-sm border-gray-300"
           onChange={e => setSelectedHouseId(e.target.value)}
           value={selectedHouseId}
         >
@@ -256,77 +255,84 @@ function ManageBoardingHouse() {
       </div>
 
       {selectedHouseId && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="section-card h-fit">
-            <div className="flex items-center gap-2 mb-4 border-b border-gray-100 pb-2">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 text-indigo-600">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Z" />
-              </svg>
-              <h5 className="text-lg font-bold text-gray-800">Thông tin chung</h5>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          
+          {/* CỘT TRÁI: THÔNG TIN NHÀ */}
+          <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm h-fit">
+            <div className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3">
+              <div className="bg-indigo-50 p-2 rounded-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 text-indigo-600">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Z" />
+                </svg>
+              </div>
+              <h5 className="text-lg font-bold text-gray-800">Cấu hình chung</h5>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div className="form-group">
                 <label className="form-label">Tên nhà trọ</label>
                 <input className="form-input" value={houseForm.tenNhaTro} onChange={e => setHouseForm({ ...houseForm, tenNhaTro: e.target.value })} />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-5">
                 <div className="form-group">
-                  <label className="form-label">Tiền rác</label>
+                  <label className="form-label">Tiền rác (đ/phòng)</label>
                   <input className="form-input" value={formatCurrency(houseForm.phiRac)} onChange={e => setHouseForm({ ...houseForm, phiRac: unformatCurrency(e.target.value) })} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Internet</label>
+                  <label className="form-label">Internet (đ/phòng)</label>
                   <input className="form-input" value={formatCurrency(houseForm.phiInternet)} onChange={e => setHouseForm({ ...houseForm, phiInternet: unformatCurrency(e.target.value) })} />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-5">
                 <div className="form-group">
-                  <label className="form-label">Giá điện</label>
+                  <label className="form-label">Giá điện (đ/kWh)</label>
                   <input className="form-input" value={formatCurrency(houseForm.giaDien)} onChange={e => setHouseForm({ ...houseForm, giaDien: unformatCurrency(e.target.value) })} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Giá nước</label>
+                  <label className="form-label">Giá nước (đ/m³)</label>
                   <input className="form-input" value={formatCurrency(houseForm.giaNuoc)} onChange={e => setHouseForm({ ...houseForm, giaNuoc: unformatCurrency(e.target.value) })} />
                 </div>
               </div>
               <div className="form-group">
-                <label className="form-label">Ngày chốt số</label>
-                <input className="form-input" type="number" value={houseForm.ngayTinhTien} onChange={e => setHouseForm({ ...houseForm, ngayTinhTien: e.target.value })} />
+                <label className="form-label">Ngày chốt số hàng tháng</label>
+                <input className="form-input" type="number" placeholder="VD: 15" value={houseForm.ngayTinhTien} onChange={e => setHouseForm({ ...houseForm, ngayTinhTien: e.target.value })} />
               </div>
 
-              <div className="flex flex-col gap-3 mt-6 pt-4 border-t border-gray-100">
+              <div className="flex flex-col gap-3 mt-6 pt-6 border-t border-gray-100">
                 <button
-                  className="btn btn-primary w-full"
+                  className="btn btn-primary w-full py-3 shadow-sm"
                   onClick={handleUpdateHouse}
                   disabled={loadingHouse}
                 >
-                  {loadingHouse ? "Đang lưu..." : "Lưu Cập Nhật"}
+                  {loadingHouse ? "Đang lưu..." : "Lưu Cấu Hình"}
                 </button>
                 <button
-                  className="btn btn-danger w-full opacity-80 hover:opacity-100"
+                  className="text-sm text-red-500 hover:text-red-700 font-medium text-center mt-2 hover:underline"
                   onClick={handleDeleteHouse}
                   disabled={loadingHouse}
                 >
-                  Xoá Toàn Bộ Nhà Trọ
+                  Xoá vĩnh viễn nhà trọ này
                 </button>
               </div>
             </div>
           </div>
 
-          <div className="section-card h-fit">
-            <div className="flex items-center justify-between mb-4 border-b border-gray-100 pb-2">
+          {/* CỘT PHẢI: QUẢN LÝ PHÒNG */}
+          <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm h-fit">
+            <div className="flex items-center justify-between mb-6 border-b border-gray-100 pb-3">
               <div className="flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 text-emerald-600">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 21v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21m0 0h4.5V3.545M12.75 21h7.5V10.75M2.25 21h1.5m18 0h-18M2.25 9l4.5-1.636M18.75 3l-1.5.545m0 6.205 3 1m1.5.5-1.5-.5M6.75 7.364V3h-3v18m3-13.636 10.5-3.819" />
-                </svg>
+                <div className="bg-emerald-50 p-2 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 text-emerald-600">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 21v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21m0 0h4.5V3.545M12.75 21h7.5V10.75M2.25 21h1.5m18 0h-18M2.25 9l4.5-1.636M18.75 3l-1.5.545m0 6.205 3 1m1.5.5-1.5-.5M6.75 7.364V3h-3v18m3-13.636 10.5-3.819" />
+                    </svg>
+                </div>
                 <h5 className="text-lg font-bold text-gray-800">Danh sách phòng</h5>
               </div>
               
               {!isAddingRoom && !selectedRoomId && (
                 <button 
                   onClick={() => setIsAddingRoom(true)}
-                  className="text-sm bg-emerald-50 text-emerald-600 px-3 py-1.5 rounded-lg hover:bg-emerald-100 font-medium transition"
+                  className="btn btn-success py-2 px-4 text-sm shadow-sm"
                 >
                   + Thêm phòng
                 </button>
@@ -334,7 +340,7 @@ function ManageBoardingHouse() {
             </div>
 
             <select
-              className="form-input mb-4 bg-gray-50"
+              className="form-input mb-6 bg-gray-50 cursor-pointer"
               onChange={e => handleSelectRoom(e.target.value)}
               value={selectedRoomId}
               disabled={isAddingRoom}
@@ -349,50 +355,50 @@ function ManageBoardingHouse() {
                 ))}
             </select>
 
-            {/* FORM THÊM PHÒNG MỚI */}
+            {/* FORM THÊM PHÒNG */}
             {isAddingRoom && (
-              <div className="animate-fade-in bg-emerald-50 p-4 rounded-xl border border-emerald-100">
-                <div className="flex justify-between items-center mb-3">
+              <div className="animate-fade-in bg-emerald-50 p-5 rounded-xl border border-emerald-200 shadow-sm">
+                <div className="flex justify-between items-center mb-4">
                   <h6 className="font-bold text-emerald-800">Thêm phòng mới</h6>
-                  <button onClick={() => setIsAddingRoom(false)} className="text-gray-400 hover:text-gray-600">✕</button>
+                  <button onClick={() => setIsAddingRoom(false)} className="text-gray-400 hover:text-gray-600 font-bold px-2">✕</button>
                 </div>
-                <div className="space-y-3">
+                <div className="space-y-4">
                   <div className="form-group">
-                    <label className="form-label text-xs">Số phòng</label>
+                    <label className="form-label text-xs uppercase text-emerald-700">Số phòng</label>
                     <input 
-                      className="form-input" 
-                      placeholder="VD: 15" 
+                      className="form-input border-emerald-200 focus:ring-emerald-500" 
+                      placeholder="VD: 101" 
                       value={newRoomForm.soPhong}
                       onChange={e => setNewRoomForm({...newRoomForm, soPhong: e.target.value})}
                     />
                   </div>
                   
                   <div className="form-group">
-                    <label className="form-label text-xs">Giá phòng (VNĐ)</label>
+                    <label className="form-label text-xs uppercase text-emerald-700">Giá phòng (VNĐ)</label>
                     <input 
-                      className="form-input" 
+                      className="form-input border-emerald-200 focus:ring-emerald-500" 
                       placeholder="Nhập giá tiền..." 
                       value={formatCurrency(newRoomForm.giaPhong)}
                       onChange={e => setNewRoomForm({...newRoomForm, giaPhong: unformatCurrency(e.target.value)})}
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-3">
                     <div className="form-group">
-                      <label className="form-label text-xs">Điện đầu vào (kWh)</label>
+                      <label className="form-label text-xs uppercase text-emerald-700">Điện (kWh)</label>
                       <input 
                         type="number" 
-                        className="form-input" 
+                        className="form-input border-emerald-200" 
                         placeholder="0" 
                         value={newRoomForm.chiSoDien}
                         onChange={e => setNewRoomForm({...newRoomForm, chiSoDien: e.target.value})}
                       />
                     </div>
                     <div className="form-group">
-                      <label className="form-label text-xs">Nước đầu vào (m³)</label>
+                      <label className="form-label text-xs uppercase text-emerald-700">Nước (m³)</label>
                       <input 
                         type="number" 
-                        className="form-input" 
+                        className="form-input border-emerald-200" 
                         placeholder="0" 
                         value={newRoomForm.chiSoNuoc}
                         onChange={e => setNewRoomForm({...newRoomForm, chiSoNuoc: e.target.value})}
@@ -401,7 +407,7 @@ function ManageBoardingHouse() {
                   </div>
 
                   <button 
-                    className="btn btn-success w-full mt-2"
+                    className="btn btn-success w-full mt-2 py-2.5 shadow-md"
                     onClick={handleAddRoom}
                     disabled={loadingRoom}
                   >
@@ -411,17 +417,25 @@ function ManageBoardingHouse() {
               </div>
             )}
 
+            {/* FORM SỬA PHÒNG */}
             {selectedRoomId && (
-              <div className="space-y-4 animate-fade-in">
+              <div className="space-y-5 animate-fade-in">
+                {/* ROOM BADGE HIỂN THỊ SỐ PHÒNG ĐANG CHỌN */}
+                <div className="text-center mb-4">
+                    <span className="inline-block bg-white text-indigo-700 font-bold px-4 py-2 rounded-lg border border-indigo-200 shadow-sm text-lg">
+                        Phòng {roomForm.soPhong}
+                    </span>
+                </div>
+
                 <div className="form-group">
                   <label className="form-label">Giá phòng (VND)</label>
                   <input
-                    className="form-input font-bold text-gray-800"
+                    className="form-input font-bold text-gray-800 text-lg"
                     value={formatCurrency(roomForm.giaPhong)}
                     onChange={e => setRoomForm({ ...roomForm, giaPhong: unformatCurrency(e.target.value) })}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-5">
                   <div className="form-group">
                     <label className="form-label">Chỉ số Điện</label>
                     <input type="number" className="form-input" value={roomForm.chiSoDienCu} onChange={e => setRoomForm({ ...roomForm, chiSoDienCu: e.target.value })} />
@@ -432,29 +446,29 @@ function ManageBoardingHouse() {
                   </div>
                 </div>
 
-                <div className="form-checkbox-wrapper p-3 bg-gray-50 rounded-lg border border-gray-200">
+                <div className="form-checkbox-wrapper p-3 bg-gray-50 rounded-lg border border-gray-200 flex items-center">
                   <input
                     type="checkbox"
-                    className="w-5 h-5 text-emerald-600 rounded focus:ring-emerald-500 border-gray-300"
+                    className="w-5 h-5 text-emerald-600 rounded focus:ring-emerald-500 border-gray-300 cursor-pointer"
                     id="noInternet"
                     checked={roomForm.khongInternet}
                     onChange={() => setRoomForm({ ...roomForm, khongInternet: !roomForm.khongInternet })}
                   />
-                  <label className="ml-2 text-sm text-gray-700 cursor-pointer font-medium" htmlFor="noInternet">
-                    Không sử dụng Internet
+                  <label className="ml-3 text-sm text-gray-700 cursor-pointer font-medium select-none" htmlFor="noInternet">
+                    Không tính tiền Internet
                   </label>
                 </div>
 
-                <div className="flex gap-2 pt-2">
+                <div className="flex gap-3 pt-3">
                   <button
-                    className="btn btn-success flex-1"
+                    className="btn btn-primary flex-1 py-2.5 shadow-md"
                     onClick={handleUpdateRoom}
                     disabled={loadingRoom}
                   >
-                    Cập Nhật
+                    Lưu thay đổi
                   </button>
                   <button
-                    className="btn bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-600 px-3"
+                    className="btn bg-white border border-gray-300 text-gray-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 px-4 shadow-sm"
                     onClick={handleDeleteSingleRoom}
                     disabled={loadingRoom}
                     title="Xóa phòng này"
