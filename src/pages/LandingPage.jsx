@@ -23,7 +23,7 @@ function LandingPage() {
             <div className="sm:text-center md:max-w-2xl md:mx-auto lg:col-span-6 lg:text-left">
       
               <h1 className="text-4xl tracking-tight font-extrabold text-gray-900 sm:text-5xl md:text-6xl lg:text-5xl xl:text-6xl">
-                <span className="block xl:inline">Quản Lý Nhà Trọ</span>{" "}
+                <span className="block xl:inline">InnHand</span>{" "}
               </h1>
               <p className="mt-3 text-base text-gray-500 sm:mt-5 sm:text-lg sm:max-w-xl sm:mx-auto md:mt-5 md:text-xl lg:mx-0">
                 Không còn sổ sách rườm rà. Tự động tính tiền điện nước, lưu trữ hóa đơn online và gửi cho khách thuê chỉ trong 30 giây.
@@ -284,7 +284,7 @@ function LandingPage() {
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-8 h-8 text-indigo-300">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 21v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21m0 0h4.5V3.545M12.75 21h7.5V10.75M2.25 21h1.5m18 0h-18M2.25 9l4.5-1.636M18.75 3l-1.5.545m0 6.205 3 1m1.5.5-1.5-.5M6.75 7.364V3h-3v18m3-13.636 10.5-3.819" />
                 </svg>
-                <span className="text-xl font-bold uppercase tracking-wide text-white">Quản Lý Trọ</span>
+                <span className="text-xl font-bold tracking-wide text-white">InnHand</span>
              </div>
              <p className="text-indigo-200 text-sm">Giải pháp quản lý nhà trọ 4.0. Đơn giản, hiệu quả, miễn phí trọn đời.</p>
           </div>
@@ -295,19 +295,9 @@ function LandingPage() {
               <li><Link to="/create-house" className="hover:text-white hover:underline transition">Tạo nhà trọ</Link></li>
               <li><Link to="/calculate" className="hover:text-white hover:underline transition">Tính tiền</Link></li>
               <li><Link to="/invoices" className="hover:text-white hover:underline transition">Hóa đơn</Link></li>
-              <li><span className="opacity-50 cursor-not-allowed">Quản lý cọc (Sắp ra mắt)</span></li>
             </ul>
           </div>
-          
-          <div>
-            <h4 className="font-bold text-lg mb-4 text-white">Hỗ trợ</h4>
-            <ul className="space-y-2 text-indigo-200 text-sm">
-              <li><a href="#" className="hover:text-white hover:underline transition">Hướng dẫn sử dụng</a></li>
-              <li><a href="#" className="hover:text-white hover:underline transition">Câu hỏi thường gặp</a></li>
-              <li><a href="#" className="hover:text-white hover:underline transition">Liên hệ: contact@example.com</a></li>
-            </ul>
-          </div>
-          
+
           <div>
             <h4 className="font-bold text-lg mb-4 text-white">Pháp lý</h4>
             <ul className="space-y-2 text-indigo-200 text-sm">
@@ -319,7 +309,7 @@ function LandingPage() {
         
         {/* Bottom Footer */}
         <div className="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center text-sm text-indigo-300">
-           <p>© 2024 Boarding House Manager. All rights reserved.</p>
+           <p>© 2024 NTN. All rights reserved.</p>
         </div>
       </footer>
     </div>

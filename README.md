@@ -1,4 +1,4 @@
-# 🏠 Boarding House Manager
+# 🏠 InnHand - Quản Lý Nhà Trọ
 
 Ứng dụng web giúp chủ nhà trọ **quản lý phòng**, **tự động tính tiền điện nước**, lưu trữ hóa đơn và **xuất báo cáo** tiện lợi.
 
