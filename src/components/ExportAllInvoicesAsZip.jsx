@@ -5,7 +5,7 @@ import { saveAs } from "file-saver";
 import InvoiceImagePreview from "./InvoiceImagePreview";
 import { toast } from "react-toastify";
 
-function ExportAllInvoicesAsZip({ bills, houseName, thang, nam }) {
+function ExportAllInvoicesAsZip({ bills, houseName, thang, nam, houses = [] }) {
   const containerRef = useRef();
 
   const handleExportAll = async () => {
@@ -32,7 +32,11 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam }) {
           backgroundColor: "white"
         });
 
-        const filename = `${houseName}_Phong${bill.soPhong}.png`.replace(/\s+/g, "_");
+        // Tìm tên nhà chính xác cho file name
+        const currentHouse = houses.find(h => h.id === bill.houseId);
+        const currentHouseName = currentHouse ? currentHouse.tenNhaTro : houseName;
+
+        const filename = `${currentHouseName}_Phong${bill.soPhong}.png`.replace(/\s+/g, "_");
         imgFolder.file(filename, blob);
       });
 
@@ -58,11 +62,15 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam }) {
 
       {/* Hidden area */}
       <div style={{ position: "absolute", left: "-9999px", top: 0 }} ref={containerRef}>
-        {bills.map((bill, index) => (
-          <div key={bill.id} id={`invoice-hidden-${index}`} className="bg-white p-4">
-            <InvoiceImagePreview bill={bill} houseName={houseName} />
-          </div>
-        ))}
+        {bills.map((bill, index) => {
+          // Tìm house object tương ứng với bill
+          const currentHouse = houses.find(h => h.id === bill.houseId);
+          return (
+            <div key={bill.id} id={`invoice-hidden-${index}`} className="bg-white p-4">
+              <InvoiceImagePreview bill={bill} houseName={currentHouse} />
+            </div>
+          );
+        })}
       </div>
     </>
   );

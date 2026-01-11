@@ -255,6 +255,7 @@ function InvoiceManager() {
             houseName={getHouseName(selectedHouseId) || "All"}
             thang={selectedMonth}
             nam={selectedYear}
+            houses={houses}
           />
         </div>
       </div>
