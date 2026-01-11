@@ -30,6 +30,7 @@
 - **Xuất Excel:** Tải danh sách hóa đơn ra file `.xlsx` để lưu trữ.
 - **Xuất Ảnh hóa đơn:**
   - Tải ảnh từng hóa đơn (`.png`) để gửi Zalo/Messenger cho khách.
+  - **Copy ảnh hóa đơn:** Sao chép thẳng ảnh vào bộ nhớ tạm (Clipboard) để dán nhanh (Ctrl+V) vào tin nhắn.
   - Tải toàn bộ hóa đơn của tháng dưới dạng file nén (`.zip`).
 
 ### 4. Hệ Thống & Bảo Mật (Mới)
