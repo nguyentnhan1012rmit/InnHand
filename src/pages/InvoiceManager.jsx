@@ -17,7 +17,7 @@ function InvoiceManager() {
   const [houses, setHouses] = useState([]);
   const [filteredBills, setFilteredBills] = useState([]);
   const [selectedHouseId, setSelectedHouseId] = useState("");
-  
+
   const [filterDate, setFilterDate] = useState(new Date());
   const [selectedMonth, setSelectedMonth] = useState(filterDate.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(filterDate.getFullYear());
@@ -54,7 +54,7 @@ function InvoiceManager() {
 
         const snapshot = await getDocs(q);
         const userHouseIds = houses.map(h => h.id);
-        
+
         const data = snapshot.docs
           .map((doc) => ({ id: doc.id, ...doc.data() }))
           .filter(bill => userHouseIds.includes(bill.houseId));
@@ -120,11 +120,12 @@ function InvoiceManager() {
             aValue = (houses.find(h => h.id === a.houseId)?.tenNhaTro || "").toLowerCase();
             bValue = (houses.find(h => h.id === b.houseId)?.tenNhaTro || "").toLowerCase();
             break;
-          case 'room':
+          case 'room': {
             const getNum = (str) => parseInt(String(str).replace(/\D/g, '')) || 0;
             aValue = getNum(a.soPhong);
             bValue = getNum(b.soPhong);
             break;
+          }
           case 'adjustmentAmount':
             aValue = a.adjustmentAmount || 0;
             bValue = b.adjustmentAmount || 0;
@@ -177,12 +178,12 @@ function InvoiceManager() {
   // --- STYLES ĐỒNG BỘ ---
   const thBase = "px-4 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition select-none group whitespace-nowrap align-middle border-b";
   const tdBase = "px-4 py-4 whitespace-nowrap text-sm text-gray-700 align-middle border-b";
-  
+
   const thCenter = `${thBase} text-center`;
   const thLeft = `${thBase} text-left`;
   const tdCenter = `${tdBase} text-center`;
   const tdLeft = `${tdBase} text-left`;
-  
+
   const divCenter = "flex items-center justify-center gap-1";
   const divLeft = "flex items-center justify-start gap-1";
 
@@ -195,67 +196,67 @@ function InvoiceManager() {
           </svg>
           Quản lý hóa đơn
         </h2>
-        
+
         {/* Total Revenue Badge */}
         {sortedBills.length > 0 && (
-            <div className="mt-4 md:mt-0 bg-indigo-50 border border-indigo-100 px-4 py-2 rounded-lg flex flex-col items-end">
-                <span className="text-xs text-indigo-500 font-bold uppercase">Tổng doanh thu tháng {selectedMonth}</span>
-                <span className="text-xl font-bold text-indigo-700">{formatCurrency(totalRevenue)}</span>
-            </div>
+          <div className="mt-4 md:mt-0 bg-indigo-50 border border-indigo-100 px-4 py-2 rounded-lg flex flex-col items-end">
+            <span className="text-xs text-indigo-500 font-bold uppercase">Tổng doanh thu tháng {selectedMonth}</span>
+            <span className="text-xl font-bold text-indigo-700">{formatCurrency(totalRevenue)}</span>
+          </div>
         )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end mb-6">
-          <div className="form-group mb-0">
-            <label className="form-label">Lọc theo Nhà trọ</label>
-            <select
-              className="form-input"
-              value={selectedHouseId}
-              onChange={(e) => setSelectedHouseId(e.target.value)}
-            >
-              <option value="">-- Tất cả nhà trọ --</option>
-              {houses.map((house) => (
-                <option key={house.id} value={house.id}>{house.tenNhaTro}</option>
-              ))}
-            </select>
-          </div>
+        <div className="form-group mb-0">
+          <label className="form-label">Lọc theo Nhà trọ</label>
+          <select
+            className="form-input"
+            value={selectedHouseId}
+            onChange={(e) => setSelectedHouseId(e.target.value)}
+          >
+            <option value="">-- Tất cả nhà trọ --</option>
+            {houses.map((house) => (
+              <option key={house.id} value={house.id}>{house.tenNhaTro}</option>
+            ))}
+          </select>
+        </div>
 
-          <div className="form-group mb-0">
-            <label className="form-label">Chọn tháng & năm</label>
-            <div className="w-full">
-              <DatePicker
-                selected={filterDate}
-                onChange={(date) => {
-                  setFilterDate(date);
-                  if (date) {
-                    setSelectedMonth(date.getMonth() + 1);
-                    setSelectedYear(date.getFullYear());
-                  }
-                }}
-                dateFormat="MM/yyyy"
-                showMonthYearPicker
-                showFullMonthYearPicker
-                className="form-input w-full"
-                wrapperClassName="w-full"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3 pb-0.5">
-            <button
-              className="btn btn-success w-full"
-              onClick={exportToExcel}
-              disabled={sortedBills.length === 0}
-            >
-              Xuất Excel
-            </button>
-            <ExportAllInvoicesAsZip
-              bills={sortedBills}
-              houseName={getHouseName(selectedHouseId) || "All"}
-              thang={selectedMonth}
-              nam={selectedYear}
+        <div className="form-group mb-0">
+          <label className="form-label">Chọn tháng & năm</label>
+          <div className="w-full">
+            <DatePicker
+              selected={filterDate}
+              onChange={(date) => {
+                setFilterDate(date);
+                if (date) {
+                  setSelectedMonth(date.getMonth() + 1);
+                  setSelectedYear(date.getFullYear());
+                }
+              }}
+              dateFormat="MM/yyyy"
+              showMonthYearPicker
+              showFullMonthYearPicker
+              className="form-input w-full"
+              wrapperClassName="w-full"
             />
           </div>
+        </div>
+
+        <div className="flex flex-col gap-3 pb-0.5">
+          <button
+            className="btn btn-success w-full"
+            onClick={exportToExcel}
+            disabled={sortedBills.length === 0}
+          >
+            Xuất Excel
+          </button>
+          <ExportAllInvoicesAsZip
+            bills={sortedBills}
+            houseName={getHouseName(selectedHouseId) || "All"}
+            thang={selectedMonth}
+            nam={selectedYear}
+          />
+        </div>
       </div>
 
       {loading ? (
@@ -304,30 +305,30 @@ function InvoiceManager() {
                   <tr key={bill.id} className="hover:bg-gray-50 transition duration-150">
                     <td className={tdCenter}><span className="text-gray-500 font-medium">{bill.thang}/{bill.nam}</span></td>
                     <td className={`${tdLeft} font-medium text-gray-800`} title={getHouseName(bill.houseId)}>{getHouseName(bill.houseId)}</td>
-                    
+
                     {/* UI CỘT PHÒNG MỚI - ĐỒNG BỘ VỚI BILLING CALCULATOR */}
                     <td className={tdCenter}>
-                        <span className="inline-block bg-white text-indigo-700 font-bold px-3 py-1 rounded-lg border border-indigo-100 shadow-sm text-base">
-                            {bill.soPhong}
-                        </span>
+                      <span className="inline-block bg-white text-indigo-700 font-bold px-3 py-1 rounded-lg border border-indigo-100 shadow-sm text-base">
+                        {bill.soPhong}
+                      </span>
                     </td>
 
                     <td className={tdLeft}>{formatCurrency(bill.tienPhong)}</td>
                     <td className={tdLeft}>{formatCurrency(bill.tienDien)}</td>
                     <td className={tdLeft}>{formatCurrency(bill.tienNuoc)}</td>
                     <td className={tdLeft}>{formatCurrency(bill.tienInternet)}</td>
-                    
+
                     {/* UI CỘT ĐIỀU CHỈNH MỚI */}
                     <td className={tdLeft}>
                       {bill.adjustmentAmount !== 0 ? (
-                          <div className="flex flex-col items-start">
-                             <span className={`font-bold ${bill.adjustmentAmount > 0 ? "text-orange-600" : "text-emerald-600"}`}>
-                                {formatCurrency(bill.adjustmentAmount)}
-                             </span>
-                             {bill.adjustmentNote && (
-                                <span className="text-xs text-gray-500 italic">{bill.adjustmentNote}</span>
-                             )}
-                          </div>
+                        <div className="flex flex-col items-start">
+                          <span className={`font-bold ${bill.adjustmentAmount > 0 ? "text-orange-600" : "text-emerald-600"}`}>
+                            {formatCurrency(bill.adjustmentAmount)}
+                          </span>
+                          {bill.adjustmentNote && (
+                            <span className="text-xs text-gray-500 italic">{bill.adjustmentNote}</span>
+                          )}
+                        </div>
                       ) : <span className="text-gray-300 pl-2">-</span>}
                     </td>
 
@@ -335,7 +336,11 @@ function InvoiceManager() {
                       <span className="font-bold text-indigo-700 text-base">{formatCurrency(bill.tongTien)}</span>
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-center">
-                      <ExportInvoiceAsImage bill={bill} houseDetails={getHouseDetails(bill.houseId)} />
+                      <ExportInvoiceAsImage
+                        bill={bill}
+                        houseDetails={getHouseDetails(bill.houseId)}
+                        qrCodeUrl={currentUser?.qrCodeUrl}
+                      />
                     </td>
                   </tr>
                 ))}

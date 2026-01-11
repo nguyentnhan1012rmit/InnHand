@@ -1,25 +1,55 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
+import { db, storage } from "../firebaseConfig";
+import { doc, setDoc, getDoc } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { toast } from "react-toastify";
+import Button from "../components/ui/Button";
+import Input from "../components/ui/Input";
 
 function Profile() {
   const { currentUser, updateUserProfile, updateUserPassword } = useAuth();
   const [displayName, setDisplayName] = useState(currentUser?.displayName || "");
   const [loading, setLoading] = useState(false);
 
+  // Bank Info State
+  const [bankName, setBankName] = useState("");
+  const [bankAccount, setBankAccount] = useState("");
+  const [bankHolder, setBankHolder] = useState("");
+  const [qrCodeUrl, setQrCodeUrl] = useState("");
+  const [qrFile, setQrFile] = useState(null);
+
   // Refs cho mật khẩu
   const passwordRef = useRef();
   const passwordConfirmRef = useRef();
 
-  // Xử lý cập nhật thông tin (Tên)
+  // Load Data từ Firestore khi mount
+  useEffect(() => {
+    const fetchUserData = async () => {
+      if (currentUser?.uid) {
+        const docRef = doc(db, "users", currentUser.uid);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          setBankName(data.bankName || "");
+          setBankAccount(data.bankAccount || "");
+          setBankHolder(data.bankHolder || "");
+          setQrCodeUrl(data.qrCodeUrl || "");
+        }
+      }
+    }
+    fetchUserData();
+  }, [currentUser]);
+
+  // Xử lý cập nhật thông tin cá nhân (Tên)
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
     if (!currentUser) return;
-    
+
     try {
       setLoading(true);
       await updateUserProfile(currentUser, displayName);
-      toast.success("Cập nhật thông tin thành công");
+      toast.success("Cập nhật tên hiển thị thành công");
     } catch (error) {
       console.error(error);
       toast.error("Lỗi cập nhật thông tin");
@@ -28,15 +58,49 @@ function Profile() {
     }
   };
 
+  // Xử lý Upload QR và Lưu thông tin Billing
+  const handleUpdateBillingInfo = async () => {
+    try {
+      setLoading(true);
+      let newQrUrl = qrCodeUrl;
+
+      // 1. Upload ảnh nếu có chọn file mới
+      if (qrFile) {
+        const fileRef = ref(storage, `qrcodes/${currentUser.uid}_${Date.now()}`);
+        await uploadBytes(fileRef, qrFile);
+        newQrUrl = await getDownloadURL(fileRef);
+      }
+
+      // 2. Lưu vào Firestore
+      const userRef = doc(db, "users", currentUser.uid);
+      await setDoc(userRef, {
+        bankName,
+        bankAccount,
+        bankHolder,
+        qrCodeUrl: newQrUrl
+      }, { merge: true });
+
+      setQrCodeUrl(newQrUrl);
+      setQrFile(null); // Reset file input
+      toast.success("Cập nhật thông tin thanh toán thành công!");
+
+    } catch (error) {
+      console.error("Lỗi upload/lưu:", error);
+      toast.error("Có lỗi xảy ra khi lưu thông tin.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   // Xử lý đổi mật khẩu
   const handleChangePassword = async (e) => {
     e.preventDefault();
     if (passwordRef.current.value !== passwordConfirmRef.current.value) {
       return toast.error("Mật khẩu xác nhận không khớp");
     }
-    
+
     if (passwordRef.current.value.length < 6) {
-        return toast.warning("Mật khẩu phải có ít nhất 6 ký tự");
+      return toast.warning("Mật khẩu phải có ít nhất 6 ký tự");
     }
 
     try {
@@ -54,94 +118,111 @@ function Profile() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="p-2 bg-indigo-100 rounded-lg text-indigo-600">
-           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-            </svg>
+    <div className="max-w-6xl mx-auto pb-10">
+      <div className="flex items-center gap-3 mb-8">
+        <div className="p-3 bg-indigo-100 rounded-xl text-indigo-600 shadow-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+          </svg>
         </div>
-        <h2 className="text-2xl font-bold text-gray-900">Thông tin tài khoản</h2>
+        <div>
+          <h2 className="text-3xl font-bold text-gray-900">Thiết lập tài khoản</h2>
+          <p className="text-gray-500">Quản lý thông tin cá nhân và cấu hình thanh toán</p>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        
-        {/* CỘT 1: THÔNG TIN CÁ NHÂN */}
-        <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-          <div className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5 text-gray-500">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Zm6-10.125a1.875 1.875 0 1 1-3.75 0 1.875 1.875 0 0 1 3.75 0Zm1.294 6.336a6.721 6.721 0 0 1-3.17.789 6.721 6.721 0 0 1-3.168-.789 3.376 3.376 0 0 1 6.338 0Z" />
-            </svg>
-            <h5 className="text-lg font-bold text-gray-800">Hồ sơ cá nhân</h5>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+        {/* CỘT 1: THÔNG TIN CÁ NHÂN & MẬT KHẨU */}
+        <div className="space-y-8">
+          {/* Box 1: Profile */}
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <div className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+              <h5 className="text-lg font-bold text-gray-800">Thông tin chung</h5>
+            </div>
+            <form onSubmit={handleUpdateProfile} className="space-y-4">
+              <Input label="Email" value={currentUser?.email} disabled className="bg-gray-50 text-gray-500 cursor-not-allowed" />
+              <Input label="Tên hiển thị" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Nhập tên..." />
+              <Button fullWidth disabled={loading}>Lưu Tên</Button>
+            </form>
           </div>
 
-          <form onSubmit={handleUpdateProfile} className="space-y-5">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email đăng nhập</label>
-              <input 
-                type="email" 
-                value={currentUser?.email} 
-                disabled 
-                className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed sm:text-sm" 
-              />
-              <p className="text-xs text-gray-400 mt-1 italic">Email không thể thay đổi</p>
+          {/* Box 2: Password */}
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <div className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+              <h5 className="text-lg font-bold text-gray-800">Đổi mật khẩu</h5>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Tên hiển thị</label>
-              <input 
-                type="text" 
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                className="appearance-none block w-full px-4 py-2 border border-gray-300 rounded-lg placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-200" 
-                placeholder="Nhập tên của bạn..."
-              />
-            </div>
-            <button 
-              disabled={loading} 
-              className="w-full flex justify-center py-2 px-4 border border-transparent text-sm font-bold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none transition shadow-sm"
-            >
-              Lưu thay đổi
-            </button>
-          </form>
+            <form onSubmit={handleChangePassword} className="space-y-4">
+              <div>
+                <input type="password" ref={passwordRef} className="form-input" placeholder="Mật khẩu mới" required />
+              </div>
+              <div>
+                <input type="password" ref={passwordConfirmRef} className="form-input" placeholder="Xác nhận mật khẩu" required />
+              </div>
+              <Button variant="secondary" fullWidth disabled={loading}>Cập nhật mật khẩu</Button>
+            </form>
+          </div>
         </div>
 
-        {/* CỘT 2: ĐỔI MẬT KHẨU */}
-        <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-          <div className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3">
-             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5 text-gray-500">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-            </svg>
-            <h5 className="text-lg font-bold text-gray-800">Bảo mật</h5>
-          </div>
+        {/* CỘT 2: CẤU HÌNH THANH TOÁN QR (Chiếm 2 cột) */}
+        <div className="lg:col-span-2 space-y-8">
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-full">
+            <div className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+              <h5 className="text-lg font-bold text-gray-800">Cấu hình Thanh toán & QR Code</h5>
+            </div>
 
-          <form onSubmit={handleChangePassword} className="space-y-5">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Mật khẩu mới</label>
-              <input 
-                type="password" 
-                ref={passwordRef}
-                className="appearance-none block w-full px-4 py-2 border border-gray-300 rounded-lg placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-200" 
-                placeholder="••••••"
-                required
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {/* Form Ngân hàng */}
+              <div className="space-y-5">
+                <h6 className="font-bold text-gray-700 uppercase text-xs tracking-wider border-b pb-1">Thông tin ngân hàng</h6>
+                <Input label="Tên Ngân hàng" value={bankName} onChange={e => setBankName(e.target.value)} placeholder="VD: Vietcombank, TPBank..." />
+                <Input label="Chủ tài khoản" value={bankHolder} onChange={e => setBankHolder(e.target.value)} placeholder="VD: NGUYEN VAN A" />
+                <Input label="Số tài khoản" value={bankAccount} onChange={e => setBankAccount(e.target.value)} placeholder="VD: 0123xxx..." />
+              </div>
+
+              {/* QR Code Upload */}
+              <div className="space-y-5">
+                <h6 className="font-bold text-gray-700 uppercase text-xs tracking-wider border-b pb-1">Mã QR Thanh toán</h6>
+
+                <div className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-300 rounded-lg hover:bg-gray-50 transition bg-gray-50">
+                  {qrCodeUrl || qrFile ? (
+                    <div className="relative group">
+                      <img
+                        src={qrFile ? URL.createObjectURL(qrFile) : qrCodeUrl}
+                        alt="QR Preview"
+                        className="w-40 h-40 object-contain mx-auto border bg-white p-2 rounded shadow-sm"
+                      />
+                      <label className="absolute inset-0 flex items-center justify-center bg-black bg-opacity-50 text-white opacity-0 group-hover:opacity-100 cursor-pointer rounded transition font-bold text-sm">
+                        Thay đổi ảnh
+                        <input type="file" accept="image/*" className="hidden" onChange={(e) => setQrFile(e.target.files[0])} />
+                      </label>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center cursor-pointer p-4">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-10 h-10 text-gray-400 mb-2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+                      </svg>
+                      <span className="text-sm font-medium text-gray-600">Tải lên ảnh QR Code</span>
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => setQrFile(e.target.files[0])} />
+                    </label>
+                  )}
+                </div>
+
+                <p className="text-xs text-gray-500 italic text-center">
+                  Upload ảnh QR Code của bạn để hiển thị trên hóa đơn khi xuất file ảnh.
+                </p>
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Xác nhận mật khẩu mới</label>
-              <input 
-                type="password" 
-                ref={passwordConfirmRef}
-                className="appearance-none block w-full px-4 py-2 border border-gray-300 rounded-lg placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-200" 
-                placeholder="••••••"
-                required
-              />
+
+            <div className="mt-8 pt-6 border-t border-gray-100">
+              <Button onClick={handleUpdateBillingInfo} disabled={loading} variant="success" className="px-8 w-full md:w-auto">
+                {loading ? "Đang lưu..." : "Lưu Cấu Hình Thanh Toán"}
+              </Button>
             </div>
-            <button 
-              disabled={loading} 
-              className="w-full flex justify-center py-2 px-4 border border-gray-300 text-sm font-bold rounded-lg text-gray-700 bg-white hover:bg-gray-50 focus:outline-none transition shadow-sm"
-            >
-              Cập nhật mật khẩu
-            </button>
-          </form>
+          </div>
         </div>
 
       </div>

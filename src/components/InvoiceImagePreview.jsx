@@ -2,9 +2,13 @@ import React, { useState } from "react";
 import { formatCurrency } from "../utils/formatters";
 
 // ⚠️ Đảm bảo file qr.png có trong thư mục public
-const QR_CODE_SRC = "/qr.png";
+// const QR_CODE_SRC = "/qr.png"; // Fallback cũ
 
-function InvoiceImagePreview({ bill, houseName }) {
+function InvoiceImagePreview({ bill, houseName, qrCodeUrl }) {
+  // ... (khai báo biến)
+
+  // Use prop or fallback
+  const finalQr = qrCodeUrl;
   const {
     soPhong,
     thang,
@@ -111,16 +115,26 @@ function InvoiceImagePreview({ bill, houseName }) {
 
         {/* QR Code */}
         <div className="flex flex-col items-center gap-1">
-          <div className="w-20 h-20 border border-gray-200 p-1 rounded bg-white shadow-sm flex items-center justify-center">
-            {!imgError ? (
-              <img
-                src={QR_CODE_SRC}
-                alt="QR"
-                className="w-full h-full object-contain"
-                onError={() => setImgError(true)}
-              />
+          <div className="w-32 h-32 border border-gray-200 p-1 rounded bg-white shadow-sm flex items-center justify-center relative overflow-hidden">
+            {finalQr ? (
+              <>
+                <img
+                  src={finalQr}
+                  alt="QR"
+                  className="w-full h-full object-contain"
+                  onError={() => setImgError(true)}
+                />
+                {imgError && (
+                  <div className="absolute inset-0 bg-gray-50 flex flex-col items-center justify-center text-center p-2">
+                    <span className="text-[10px] text-red-400 font-bold">Lỗi ảnh</span>
+                  </div>
+                )}
+              </>
             ) : (
-              <span className="text-[9px] text-gray-400 text-center">QR Code</span>
+              <div className="flex flex-col items-center justify-center text-center p-2 bg-gray-50 w-full h-full">
+                <span className="text-[9px] text-gray-400 mb-1">Chưa thiết lập</span>
+                <span className="text-[8px] text-gray-300 italic">(Vào Profile để setup)</span>
+              </div>
             )}
           </div>
           <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Quét mã</span>

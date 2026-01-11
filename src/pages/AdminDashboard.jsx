@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { db } from "../firebaseConfig";
 import { collection, getDocs, deleteDoc, doc, updateDoc } from "firebase/firestore";
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext"; // Unused
 import { toast } from "react-toastify";
 
 function AdminDashboard() {
-  const { currentUser } = useAuth();
+  // const { currentUser } = useAuth(); // Unused
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -40,11 +40,11 @@ function AdminDashboard() {
 
     try {
       await updateDoc(doc(db, "users", userId), { role: newRole });
-      
-      setUsers(users.map(user => 
+
+      setUsers(users.map(user =>
         user.id === userId ? { ...user, role: newRole } : user
       ));
-      
+
       toast.success(`Đã cập nhật quyền thành: ${newRole === 'admin' ? 'Quản trị viên' : 'Người dùng'}`);
     } catch (error) {
       console.error("Lỗi cập nhật role:", error);
@@ -60,7 +60,7 @@ function AdminDashboard() {
     }
 
     if (!window.confirm("CẢNH BÁO: Xóa người dùng này sẽ xóa vĩnh viễn quyền truy cập của họ.\nBạn có chắc chắn không?")) return;
-    
+
     try {
       await deleteDoc(doc(db, "users", userId));
       setUsers(users.filter(user => user.id !== userId));
@@ -82,7 +82,7 @@ function AdminDashboard() {
           Quản trị hệ thống
         </h2>
         <div className="text-sm text-gray-500 font-medium bg-gray-100 px-3 py-1 rounded-full">
-            Tổng số: <b className="text-indigo-600">{users.length}</b> tài khoản
+          Tổng số: <b className="text-indigo-600">{users.length}</b> tài khoản
         </div>
       </div>
 
@@ -100,18 +100,18 @@ function AdminDashboard() {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
-                 <tr>
-                    <td colSpan="4" className="text-center py-12">
-                        <div className="inline-block animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-indigo-600 mb-2"></div>
-                        <p className="text-gray-500 text-sm">Đang tải dữ liệu...</p>
-                    </td>
-                 </tr>
+                <tr>
+                  <td colSpan="4" className="text-center py-12">
+                    <div className="inline-block animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-indigo-600 mb-2"></div>
+                    <p className="text-gray-500 text-sm">Đang tải dữ liệu...</p>
+                  </td>
+                </tr>
               ) : users.length === 0 ? (
-                 <tr>
-                    <td colSpan="4" className="text-center py-12 text-gray-500 italic">
-                      Chưa có dữ liệu người dùng.
-                    </td>
-                 </tr>
+                <tr>
+                  <td colSpan="4" className="text-center py-12 text-gray-500 italic">
+                    Chưa có dữ liệu người dùng.
+                  </td>
+                </tr>
               ) : (
                 users.map((user) => (
                   <tr key={user.id} className="hover:bg-gray-50 transition-colors group">
@@ -122,7 +122,7 @@ function AdminDashboard() {
                           <div className={`h-10 w-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm
                             ${user.role === 'admin' ? 'bg-gradient-to-br from-purple-500 to-indigo-600' : 'bg-gradient-to-br from-emerald-400 to-teal-500'}
                           `}>
-                             {user.email ? user.email.charAt(0).toUpperCase() : "U"}
+                            {user.email ? user.email.charAt(0).toUpperCase() : "U"}
                           </div>
                         </div>
                         <div className="ml-4">
@@ -131,7 +131,7 @@ function AdminDashboard() {
                         </div>
                       </div>
                     </td>
-                    
+
                     {/* ROLE SELECTOR (STYLE BADGE) */}
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div className="relative inline-block group-hover:scale-105 transition-transform duration-200">
@@ -139,8 +139,8 @@ function AdminDashboard() {
                           value={user.role || 'user'}
                           onChange={(e) => handleUpdateRole(user.id, e.target.value)}
                           className={`appearance-none cursor-pointer pl-4 pr-8 py-1.5 rounded-full text-xs font-bold border focus:outline-none focus:ring-2 focus:ring-offset-1 transition-all shadow-sm
-                            ${user.role === 'admin' 
-                              ? 'bg-purple-50 text-purple-700 border-purple-200 focus:ring-purple-500' 
+                            ${user.role === 'admin'
+                              ? 'bg-purple-50 text-purple-700 border-purple-200 focus:ring-purple-500'
                               : 'bg-emerald-50 text-emerald-700 border-emerald-200 focus:ring-emerald-500'
                             }`}
                         >
@@ -148,7 +148,7 @@ function AdminDashboard() {
                           <option value="admin">Quản trị viên (Admin)</option>
                         </select>
                         <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                          <svg className="fill-current h-3 w-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
+                          <svg className="fill-current h-3 w-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
                         </div>
                       </div>
                     </td>
@@ -157,10 +157,10 @@ function AdminDashboard() {
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 text-center font-medium">
                       {user.createdAt?.toDate ? new Date(user.createdAt.toDate()).toLocaleDateString('vi-VN') : "N/A"}
                     </td>
-                    
+
                     {/* ACTION DELETE */}
                     <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
-                      <button 
+                      <button
                         onClick={() => handleDeleteUser(user.id)}
                         className="text-red-500 bg-red-50 hover:bg-red-100 hover:text-red-700 p-2 rounded-lg transition-colors"
                         title="Xóa người dùng này"

@@ -4,10 +4,11 @@ import { saveAs } from "file-saver";
 import InvoiceImagePreview from "./InvoiceImagePreview";
 import { toast } from "react-toastify";
 
-function ExportInvoiceAsImage({ bill, houseDetails }) {
+function ExportInvoiceAsImage({ bill, houseDetails, qrCodeUrl }) {
   const hiddenRef = useRef();
 
   const handleExport = async () => {
+    // ... (logic cũ giữ nguyên)
     if (!hiddenRef.current) return;
 
     try {
@@ -28,7 +29,6 @@ function ExportInvoiceAsImage({ bill, houseDetails }) {
 
   return (
     <>
-      {/* Thay nút bấm to bằng Icon gọn gàng */}
       <button
         onClick={handleExport}
         className="text-gray-400 hover:text-indigo-600 transition-colors duration-200 p-1 rounded-full hover:bg-indigo-50"
@@ -42,7 +42,7 @@ function ExportInvoiceAsImage({ bill, houseDetails }) {
       {/* Vùng render ẩn */}
       <div style={{ position: "absolute", left: "-9999px", top: 0 }}>
         <div ref={hiddenRef} className="bg-white p-4">
-          <InvoiceImagePreview bill={bill} houseName={houseDetails} />
+          <InvoiceImagePreview bill={bill} houseName={houseDetails} qrCodeUrl={qrCodeUrl} />
         </div>
       </div>
     </>

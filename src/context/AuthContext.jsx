@@ -51,18 +51,20 @@ export function AuthProvider({ children }) {
         try {
           // --- LOGIC MỚI ĐÃ SỬA: Hardcode quyền cho admin@admin.com ---
           let role = "user";
-          
+
           // 1. Nếu là admin tổng -> Luôn luôn là ADMIN
           if (user.email === 'admin@admin.com') {
-             role = "admin";
-          } else {
-             // 2. Các user khác thì check DB
-             const userDocRef = doc(db, "users", user.uid);
-             const userDocSnap = await getDoc(userDocRef);
-             
-             if (userDocSnap.exists()) {
-               role = userDocSnap.data().role || "user";
-             }
+            role = "admin";
+            // 2. Các user khác thì check DB
+            const userDocRef = doc(db, "users", user.uid);
+            const userDocSnap = await getDoc(userDocRef);
+
+            if (userDocSnap.exists()) {
+              const data = userDocSnap.data();
+              role = data.role || "user";
+              // Merge thêm thông tin bank, qrCodeUrl nếu có
+              Object.assign(user, data);
+            }
           }
 
           // Gắn role vào object user
@@ -74,13 +76,13 @@ export function AuthProvider({ children }) {
             const adminRef = doc(db, "users", user.uid);
             const adminSnap = await getDoc(adminRef);
             if (!adminSnap.exists()) {
-               await setDoc(adminRef, {
-                 uid: user.uid,
-                 email: user.email,
-                 role: "admin",
-                 displayName: "Super Admin",
-                 createdAt: new Date()
-               });
+              await setDoc(adminRef, {
+                uid: user.uid,
+                email: user.email,
+                role: "admin",
+                displayName: "Super Admin",
+                createdAt: new Date()
+              });
             }
           }
 
