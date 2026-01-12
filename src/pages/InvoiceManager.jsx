@@ -178,8 +178,8 @@ function InvoiceManager() {
 
   const SortIcon = ({ column }) => {
     if (sortConfig.key !== column) return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-3.5 h-3.5 text-gray-300 ml-1"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 15 12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" /></svg>;
-    if (sortConfig.direction === 'asc') return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-indigo-600 ml-1"><path strokeLinecap="round" strokeLinejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5" /></svg>;
-    return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-indigo-600 ml-1"><path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>;
+    if (sortConfig.direction === 'asc') return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-primary ml-1"><path strokeLinecap="round" strokeLinejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5" /></svg>;
+    return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-primary ml-1"><path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>;
   };
 
   const getHouseDetails = (houseId) => houses.find((h) => h.id === houseId) || {};
@@ -217,15 +217,18 @@ function InvoiceManager() {
   const thLeft = `${thBase} text-left`;
   const tdCenter = `${tdBase} text-center`;
   const tdLeft = `${tdBase} text-left`;
+  const thRight = `${thBase} text-right`;
+  const tdRight = `${tdBase} text-right`;
 
   const divCenter = "flex items-center justify-center gap-1";
   const divLeft = "flex items-center justify-start gap-1";
+  const divRight = "flex items-center justify-end gap-1";
 
   return (
     <div className="section-card">
-      <div className="flex flex-col md:flex-row justify-between items-center mb-6 border-b pb-4">
+      <div className="relative flex flex-col md:flex-row items-center justify-center mb-6">
         <h2 className="page-title border-none mb-0">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600 inline-block mr-2">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-primary inline-block mr-2">
             <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
           </svg>
           Quản lý hóa đơn
@@ -233,15 +236,15 @@ function InvoiceManager() {
 
         {/* Total Revenue Badge */}
         {sortedBills.length > 0 && (
-          <div className="mt-4 md:mt-0 bg-indigo-50 border border-indigo-100 px-4 py-2 rounded-lg flex flex-col items-end">
-            <span className="text-xs text-indigo-500 font-bold uppercase">Tổng doanh thu tháng {selectedMonth}</span>
-            <span className="text-xl font-bold text-indigo-700">{formatCurrency(totalRevenue)}</span>
+          <div className="mt-4 md:mt-0 md:absolute md:right-0 bg-primary/5 border border-primary/20 px-4 py-2 rounded-lg flex flex-col items-center md:items-end">
+            <span className="text-xs text-primary font-bold uppercase">Tổng doanh thu tháng {selectedMonth}</span>
+            <span className="text-xl font-bold text-primary-dark">{formatCurrency(totalRevenue)}</span>
           </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end mb-6">
-        <div className="form-group mb-0">
+      <div className="flex flex-wrap gap-4 items-end mb-6">
+        <div className="form-group mb-0 w-full sm:w-auto min-w-[200px]">
           <label className="form-label">Lọc theo Nhà trọ</label>
           <select
             className="form-input"
@@ -255,7 +258,7 @@ function InvoiceManager() {
           </select>
         </div>
 
-        <div className="form-group mb-0">
+        <div className="form-group mb-0 w-full sm:w-auto min-w-[180px]">
           <label className="form-label">Chọn tháng & năm</label>
           <div className="w-full">
             <DatePicker
@@ -276,9 +279,9 @@ function InvoiceManager() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 pb-0.5">
+        <div className="flex gap-2 pb-0.5 w-full sm:w-auto">
           <button
-            className="btn btn-success w-full"
+            className="btn btn-success whitespace-nowrap"
             onClick={exportToExcel}
             disabled={sortedBills.length === 0}
           >
@@ -296,7 +299,7 @@ function InvoiceManager() {
 
       {loading ? (
         <div className="text-center py-12">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-indigo-600"></div>
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
           <p className="mt-2 text-gray-500">Đang tải dữ liệu...</p>
         </div>
       ) : sortedBills.length > 0 ? (
@@ -314,23 +317,23 @@ function InvoiceManager() {
                   <th className={`${thCenter}`} onClick={() => requestSort('room')}>
                     <div className={divCenter}>Phòng <SortIcon column="room" /></div>
                   </th>
-                  <th className={thLeft} onClick={() => requestSort('tienPhong')}>
-                    <div className={divLeft}>Tiền phòng <SortIcon column="tienPhong" /></div>
+                  <th className={thRight} onClick={() => requestSort('tienPhong')}>
+                    <div className={divRight}>Tiền phòng <SortIcon column="tienPhong" /></div>
                   </th>
-                  <th className={thLeft} onClick={() => requestSort('tienDien')}>
-                    <div className={divLeft}>Điện <SortIcon column="tienDien" /></div>
+                  <th className={thRight} onClick={() => requestSort('tienDien')}>
+                    <div className={divRight}>Điện <SortIcon column="tienDien" /></div>
                   </th>
-                  <th className={thLeft} onClick={() => requestSort('tienNuoc')}>
-                    <div className={divLeft}>Nước <SortIcon column="tienNuoc" /></div>
+                  <th className={thRight} onClick={() => requestSort('tienNuoc')}>
+                    <div className={divRight}>Nước <SortIcon column="tienNuoc" /></div>
                   </th>
-                  <th className={thLeft} onClick={() => requestSort('tienInternet')}>
-                    <div className={divLeft}>Net <SortIcon column="tienInternet" /></div>
+                  <th className={thRight} onClick={() => requestSort('tienInternet')}>
+                    <div className={divRight}>Internet <SortIcon column="tienInternet" /></div>
                   </th>
-                  <th className={`${thLeft} w-24`} onClick={() => requestSort('adjustmentAmount')}>
-                    <div className={divLeft}>Đ.Chỉnh <SortIcon column="adjustmentAmount" /></div>
+                  <th className={`${thRight} w-28`} onClick={() => requestSort('adjustmentAmount')}>
+                    <div className={divRight}>Điều chỉnh <SortIcon column="adjustmentAmount" /></div>
                   </th>
-                  <th className={thLeft} onClick={() => requestSort('tongTien')}>
-                    <div className={divLeft}>Tổng cộng <SortIcon column="tongTien" /></div>
+                  <th className={thRight} onClick={() => requestSort('tongTien')}>
+                    <div className={divRight}>Tổng cộng <SortIcon column="tongTien" /></div>
                   </th>
                   <th className="px-4 py-4 w-14"></th>
                 </tr>
@@ -343,39 +346,39 @@ function InvoiceManager() {
 
                     {/* UI CỘT PHÒNG MỚI - ĐỒNG BỘ VỚI BILLING CALCULATOR */}
                     <td className={tdCenter}>
-                      <span className="inline-block bg-white text-indigo-700 font-bold px-3 py-1 rounded-lg border border-indigo-100 shadow-sm text-base">
+                      <span className="inline-block bg-white text-primary font-bold px-3 py-1 rounded-lg border border-primary/20 shadow-sm text-base">
                         {bill.soPhong}
                       </span>
                     </td>
 
-                    <td className={tdLeft}>{formatCurrency(bill.tienPhong)}</td>
-                    <td className={tdLeft}>{formatCurrency(bill.tienDien)}</td>
-                    <td className={tdLeft}>{formatCurrency(bill.tienNuoc)}</td>
-                    <td className={tdLeft}>{formatCurrency(bill.tienInternet)}</td>
+                    <td className={tdRight}>{formatCurrency(bill.tienPhong)}</td>
+                    <td className={tdRight}>{formatCurrency(bill.tienDien)}</td>
+                    <td className={tdRight}>{formatCurrency(bill.tienNuoc)}</td>
+                    <td className={tdRight}>{formatCurrency(bill.tienInternet)}</td>
 
                     {/* UI CỘT ĐIỀU CHỈNH MỚI */}
-                    <td className={`${tdLeft} whitespace-normal max-w-[120px]`}>
+                    <td className={`${tdRight} whitespace-normal max-w-[120px]`}>
                       {bill.adjustmentAmount !== 0 ? (
-                        <div className="flex flex-col items-start">
+                        <div className="flex flex-col items-end">
                           <span className={`font-bold ${bill.adjustmentAmount > 0 ? "text-orange-600" : "text-emerald-600"}`}>
                             {formatCurrency(bill.adjustmentAmount)}
                           </span>
                           {bill.adjustmentNote && (
-                            <span className="text-[10px] text-gray-500 italic break-words leading-tight">{bill.adjustmentNote}</span>
+                            <span className="text-[10px] text-gray-500 italic break-words leading-tight text-right">{bill.adjustmentNote}</span>
                           )}
                         </div>
-                      ) : <span className="text-gray-300 pl-2">-</span>}
+                      ) : <span className="text-gray-300 pr-2">-</span>}
                     </td>
 
-                    <td className={tdLeft}>
-                      <span className="font-bold text-indigo-700 text-base">{formatCurrency(bill.tongTien)}</span>
+                    <td className={tdRight}>
+                      <span className="font-bold text-primary-dark text-base">{formatCurrency(bill.tongTien)}</span>
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-center">
                       <div className="flex items-center justify-center gap-1">
                         {/* Nút Xem Trước (Mắt) */}
                         <button
                           onClick={() => setPreviewBill(bill)}
-                          className="text-gray-400 hover:text-indigo-600 transition-colors duration-200 p-1 rounded-full hover:bg-indigo-50"
+                          className="btn-icon-hover"
                           title="Xem trước hóa đơn"
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">

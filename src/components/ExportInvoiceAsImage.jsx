@@ -54,7 +54,7 @@ function ExportInvoiceAsImage({ bill, houseDetails, billingInfo }) {
     <>
       <button
         onClick={handleCopy}
-        className="text-gray-400 hover:text-indigo-600 transition-colors duration-200 p-1 rounded-full hover:bg-indigo-50"
+        className="btn-icon-hover"
         title="Copy ảnh hóa đơn"
       >
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
@@ -64,7 +64,7 @@ function ExportInvoiceAsImage({ bill, houseDetails, billingInfo }) {
 
       <button
         onClick={handleExport}
-        className="text-gray-400 hover:text-indigo-600 transition-colors duration-200 p-1 rounded-full hover:bg-indigo-50"
+        className="btn-icon-hover"
         title="Tải ảnh hóa đơn"
       >
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">

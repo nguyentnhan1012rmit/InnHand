@@ -161,7 +161,7 @@ function Profile() {
   return (
     <div className="pb-10">
       <div className="flex items-center gap-3 mb-8">
-        <div className="p-3 bg-indigo-100 rounded-xl text-indigo-600 shadow-sm">
+        <div className="p-3 bg-primary/10 rounded-xl text-primary shadow-sm">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8">
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
           </svg>
@@ -179,12 +179,12 @@ function Profile() {
           {/* Box 1: Profile */}
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
             <div className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3">
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
               <h5 className="text-lg font-bold text-gray-800">Thông tin chung</h5>
             </div>
             <form onSubmit={handleUpdateProfile} className="space-y-4">
               <Input label="Email" value={currentUser?.email} disabled className="bg-gray-50 text-gray-500 cursor-not-allowed" />
-              <Input label="Tên hiển thị" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Nhập tên..." />
+              <Input label="Tên hiển thị" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Nhập tên..." className="max-w-md" />
               <Button fullWidth disabled={loading}>Lưu Tên</Button>
             </form>
           </div>
@@ -197,10 +197,10 @@ function Profile() {
             </div>
             <form onSubmit={handleChangePassword} className="space-y-4">
               <div>
-                <input type="password" ref={passwordRef} className="form-input" placeholder="Mật khẩu mới" required />
+                <input type="password" ref={passwordRef} className="form-input max-w-md" placeholder="Mật khẩu mới" required />
               </div>
               <div>
-                <input type="password" ref={passwordConfirmRef} className="form-input" placeholder="Xác nhận mật khẩu" required />
+                <input type="password" ref={passwordConfirmRef} className="form-input max-w-md" placeholder="Xác nhận mật khẩu" required />
               </div>
               <Button variant="primary" fullWidth disabled={loading}>Cập nhật mật khẩu</Button>
             </form>
@@ -219,9 +219,9 @@ function Profile() {
               {/* Form Ngân hàng */}
               <div className="space-y-5">
                 <h6 className="font-bold text-gray-700 uppercase text-xs tracking-wider border-b pb-1">Thông tin ngân hàng</h6>
-                <Input label="Tên Ngân hàng" value={bankName} onChange={e => setBankName(e.target.value)} placeholder="VD: Vietcombank, TPBank..." />
-                <Input label="Số tài khoản" value={bankAccount} onChange={e => setBankAccount(e.target.value)} placeholder="VD: 0123xxx..." />
-                <Input label="Chủ tài khoản" value={bankHolder} onChange={e => setBankHolder(e.target.value)} placeholder="VD: NGUYEN VAN A" />
+                <Input label="Tên Ngân hàng" value={bankName} onChange={e => setBankName(e.target.value)} placeholder="VD: Vietcombank, TPBank..." className="max-w-md" />
+                <Input label="Số tài khoản" value={bankAccount} onChange={e => setBankAccount(e.target.value)} placeholder="VD: 0123xxx..." className="max-w-md" />
+                <Input label="Chủ tài khoản" value={bankHolder} onChange={e => setBankHolder(e.target.value)} placeholder="VD: NGUYEN VAN A" className="max-w-md" />
               </div>
 
               {/* QR Code Upload */}
@@ -262,12 +262,12 @@ function Profile() {
               <Button
                 onClick={handleUpdateBillingInfo}
                 disabled={loading}
-                className="w-full sm:w-auto px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 rounded-lg font-medium"
+                className="w-full sm:w-auto px-6 py-2.5 bg-primary hover:bg-primary-dark text-white shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 rounded-lg font-medium"
               >
                 {loading ? "Đang lưu..." : "Lưu Cấu Hình"}
               </Button>
 
-              {(qrCodeUrl || bankAccount) && (
+              {(qrCodeUrl) && (
                 <button
                   onClick={handleDeleteBillingInfo}
                   disabled={loading}

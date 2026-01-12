@@ -15,6 +15,148 @@
   }
 }
 
+/* Define Theme Variables Globally */
+:root {
+  /* Theme Control */
+  --color-primary: 79 70 229;
+  /* Indigo-600 */
+  --color-primary-light: 99 102 241;
+  /* Indigo-500 */
+  --color-primary-dark: 67 56 202;
+  /* Indigo-700 */
+}
+
+/* Manual Utilities to ensure stability if Tailwind config fails */
+@layer utilities {
+  .bg-primary {
+    background-color: rgb(var(--color-primary));
+  }
+
+  .bg-primary\/5 {
+    background-color: rgb(var(--color-primary) / 0.05);
+  }
+
+  .bg-primary\/10 {
+    background-color: rgb(var(--color-primary) / 0.1);
+  }
+
+  .bg-primary\/20 {
+    background-color: rgb(var(--color-primary) / 0.2);
+  }
+
+  .bg-primary-light {
+    background-color: rgb(var(--color-primary-light));
+  }
+
+  .bg-primary-dark {
+    background-color: rgb(var(--color-primary-dark));
+  }
+
+  .text-primary {
+    color: rgb(var(--color-primary));
+  }
+
+  .text-primary-light {
+    color: rgb(var(--color-primary-light));
+  }
+
+  .text-primary-dark {
+    color: rgb(var(--color-primary-dark));
+  }
+
+  .border-primary {
+    border-color: rgb(var(--color-primary));
+  }
+
+  .border-primary\/20 {
+    border-color: rgb(var(--color-primary) / 0.2);
+  }
+
+  .border-primary\/30 {
+    border-color: rgb(var(--color-primary) / 0.3);
+  }
+
+  .border-primary\/40 {
+    border-color: rgb(var(--color-primary) / 0.4);
+  }
+
+  .ring-primary {
+    --tw-ring-color: rgb(var(--color-primary));
+  }
+
+  .ring-primary\/20 {
+    --tw-ring-color: rgb(var(--color-primary) / 0.2);
+  }
+
+  /* Gradient Stops */
+  .from-primary-light {
+    --tw-gradient-from: rgb(var(--color-primary-light)) var(--tw-gradient-from-position);
+    --tw-gradient-to: rgb(var(--color-primary-light) / 0) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+  }
+
+  .to-primary {
+    --tw-gradient-to: rgb(var(--color-primary)) var(--tw-gradient-to-position);
+  }
+
+  /* Opacity Variants */
+  .bg-primary\/30 {
+    background-color: rgb(var(--color-primary) / 0.3);
+  }
+
+  /* Extended Palette for Footer/Deep variants (Derived via color-mix) */
+  .bg-primary-900 {
+    background-color: color-mix(in srgb, rgb(var(--color-primary-dark)), black 40%);
+  }
+
+  .border-primary-800 {
+    border-color: color-mix(in srgb, rgb(var(--color-primary-dark)), black 20%);
+  }
+
+  .text-primary-200 {
+    color: color-mix(in srgb, rgb(var(--color-primary)), white 80%);
+  }
+
+  .text-primary-300 {
+    color: color-mix(in srgb, rgb(var(--color-primary)), white 60%);
+  }
+
+  /* Manually defined gradient utilities */
+  .bg-gradient-to-r {
+    background-image: linear-gradient(to right, var(--tw-gradient-stops));
+  }
+
+  .from-primary-light {
+    --tw-gradient-from: rgb(var(--color-primary-light)) var(--tw-gradient-from-position);
+    --tw-gradient-to: rgb(var(--color-primary-light) / 0) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+  }
+
+  .to-primary {
+    --tw-gradient-to: rgb(var(--color-primary)) var(--tw-gradient-to-position);
+  }
+
+  /* Manually defined gradient utilities */
+  .bg-gradient-to-r {
+    background-image: linear-gradient(to right, var(--tw-gradient-stops));
+  }
+
+  .from-primary-light {
+    --tw-gradient-from: rgb(var(--color-primary-light));
+    --tw-gradient-to: rgb(var(--color-primary-light) / 0);
+    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+  }
+
+  .to-primary {
+    --tw-gradient-to: rgb(var(--color-primary));
+  }
+
+  /* Specific fix for Landing Page Card to guarantee visibility */
+  .landing-card-gradient {
+    background-image: linear-gradient(to right, rgb(var(--color-primary-light)), rgb(var(--color-primary)));
+  }
+}
+
 @layer components {
 
   /* Layout Containers */
@@ -23,12 +165,13 @@
   }
 
   .section-card {
-    @apply bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-6;
+    @apply bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-6 transition-shadow duration-300 hover:shadow-md;
   }
 
   /* Typography */
   .page-title {
-    @apply text-2xl font-bold text-gray-800 mb-6 pb-4 border-b border-gray-200 flex items-center gap-2;
+    @apply text-2xl font-bold mb-6 flex items-center justify-center gap-3;
+    color: rgb(var(--color-primary));
   }
 
   .section-title {
@@ -45,7 +188,12 @@
   }
 
   .form-input {
-    @apply w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:bg-gray-100 disabled:text-gray-500 placeholder:text-gray-400;
+    @apply w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm transition-all duration-200 focus:outline-none focus:ring-2 disabled:bg-gray-100 disabled:text-gray-500 placeholder:text-gray-400;
+  }
+
+  .form-input:focus {
+    --tw-ring-color: rgb(var(--color-primary) / 0.2);
+    border-color: rgb(var(--color-primary));
   }
 
   .form-checkbox-wrapper {
@@ -58,7 +206,16 @@
   }
 
   .btn-primary {
-    @apply bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm focus:ring-indigo-500;
+    @apply text-white shadow-sm;
+    background-color: rgb(var(--color-primary));
+  }
+
+  .btn-primary:hover {
+    background-color: rgb(var(--color-primary-dark));
+  }
+
+  .btn-primary:focus {
+    --tw-ring-color: rgb(var(--color-primary));
   }
 
   .btn-secondary {
@@ -79,10 +236,25 @@
   }
 
   .nav-link-active {
-    @apply bg-indigo-600 text-white shadow-md;
+    @apply text-white shadow-md;
+    background-color: rgb(var(--color-primary));
   }
 
   .nav-link-inactive {
-    @apply bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 hover:text-indigo-600;
+    @apply bg-white text-gray-600 border border-gray-200 hover:bg-gray-50;
+  }
+
+  .nav-link-inactive:hover {
+    color: rgb(var(--color-primary));
+  }
+
+  /* Reliable Icon Button Hover */
+  .btn-icon-hover {
+    @apply transition-colors duration-200 rounded-full p-1 text-gray-400 cursor-pointer;
+  }
+
+  .btn-icon-hover:hover {
+    color: rgb(var(--color-primary));
+    background-color: rgb(var(--color-primary) / 0.1);
   }
 }

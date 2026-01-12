@@ -325,16 +325,16 @@ function BillingCalculator() {
     // ==========================================
     return (
         <div className="section-card">
-            <div className="flex flex-col md:flex-row justify-between items-center mb-6 border-b pb-4">
+            <div className="relative flex flex-col md:flex-row items-center justify-center mb-6">
                 <h2 className="page-title border-none mb-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600 inline-block mr-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-primary inline-block mr-2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                     </svg>
                     Tính tiền phòng
                 </h2>
 
                 {selectedHouseId && (
-                    <div className="flex bg-gray-100 p-1 rounded-lg">
+                    <div className="flex bg-gray-100 p-1 rounded-lg mt-4 md:mt-0 md:absolute md:right-0">
                         <Button onClick={() => setMode("manual")} variant={mode === 'manual' ? 'primary' : 'ghost'} className="text-sm">Nhập tay</Button>
                         <Button onClick={() => setMode("excel")} variant={mode === 'excel' ? 'success' : 'ghost'} className="text-sm">Nhập Excel</Button>
                     </div>
@@ -346,13 +346,13 @@ function BillingCalculator() {
                 <div className="form-group">
                     <label className="form-label">Tháng & Năm</label>
                     <div className="relative">
-                        <DatePicker selected={selectedDate} onChange={(date) => setSelectedDate(date)} dateFormat="MM/yyyy" showMonthYearPicker showFullMonthYearPicker className="form-input" wrapperClassName="w-full" />
+                        <DatePicker selected={selectedDate} onChange={(date) => setSelectedDate(date)} dateFormat="MM/yyyy" showMonthYearPicker showFullMonthYearPicker className="form-input max-w-xs" wrapperClassName="w-full" />
                     </div>
                 </div>
 
                 <div className="form-group">
                     <label className="form-label">Chọn nhà trọ</label>
-                    <select className="form-input" value={selectedHouseId} onChange={(e) => { setSelectedHouseId(e.target.value); setSelectedRoom(null); setTongTien(null); setExcelPreviewData([]); setExcelFile(null); }}>
+                    <select className="form-input max-w-md" value={selectedHouseId} onChange={(e) => { setSelectedHouseId(e.target.value); setSelectedRoom(null); setTongTien(null); setExcelPreviewData([]); setExcelFile(null); }}>
                         <option value="">-- Chọn nhà trọ --</option>
                         {houses.map((house) => (<option key={house.id} value={house.id}>{house.tenNhaTro}</option>))}
                     </select>
@@ -368,7 +368,7 @@ function BillingCalculator() {
                         <div className="animate-fade-in">
                             <div className="form-group mb-6">
                                 <label className="form-label">Chọn phòng cần tính</label>
-                                <select className="form-input" value={selectedRoom?.id || ""} onChange={(e) => { const room = rooms.find((r) => r.id === e.target.value); resetManualForm(); setSelectedRoom(room); }}>
+                                <select className="form-input max-w-md" value={selectedRoom?.id || ""} onChange={(e) => { const room = rooms.find((r) => r.id === e.target.value); resetManualForm(); setSelectedRoom(room); }}>
                                     <option value="">-- Chọn phòng --</option>
                                     {rooms.map((room) => (<option key={room.id} value={room.id}>Phòng {room.soPhong} (Cũ: {room.chiSoDienCu} - {room.chiSoNuocCu})</option>))}
                                 </select>
@@ -376,18 +376,18 @@ function BillingCalculator() {
 
                             {selectedRoom && (
                                 <div className="bg-white rounded-lg">
-                                    <div className="bg-indigo-50 border border-indigo-100 rounded-lg p-4 mb-6 grid grid-cols-3 gap-4 text-center">
-                                        <div><span className="block text-xs text-indigo-500 font-bold uppercase mb-1">Giá thuê</span><span className="font-bold text-gray-800">{formatCurrency(selectedRoom.giaPhong)}</span></div>
-                                        <div><span className="block text-xs text-indigo-500 font-bold uppercase mb-1">Điện cũ</span><span className="font-bold text-gray-800">{selectedRoom.chiSoDienCu}</span></div>
-                                        <div><span className="block text-xs text-indigo-500 font-bold uppercase mb-1">Nước cũ</span><span className="font-bold text-gray-800">{selectedRoom.chiSoNuocCu}</span></div>
+                                    <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 mb-6 grid grid-cols-3 gap-4 text-center">
+                                        <div><span className="block text-xs text-primary font-bold uppercase mb-1">Giá thuê</span><span className="font-bold text-gray-800">{formatCurrency(selectedRoom.giaPhong)}</span></div>
+                                        <div><span className="block text-xs text-primary font-bold uppercase mb-1">Điện cũ</span><span className="font-bold text-gray-800">{selectedRoom.chiSoDienCu}</span></div>
+                                        <div><span className="block text-xs text-primary font-bold uppercase mb-1">Nước cũ</span><span className="font-bold text-gray-800">{selectedRoom.chiSoNuocCu}</span></div>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
-                                        <Input label="Điện mới" type="number" value={chiSoDienMoi} onChange={(e) => setChiSoDienMoi(e.target.value)} placeholder="Nhập số mới..." />
-                                        <Input label="Nước mới" type="number" value={chiSoNuocMoi} onChange={(e) => setChiSoNuocMoi(e.target.value)} placeholder="Nhập số mới..." />
+                                        <Input label="Điện mới" type="number" value={chiSoDienMoi} onChange={(e) => setChiSoDienMoi(e.target.value)} placeholder="Nhập số mới..." className="max-w-xs" />
+                                        <Input label="Nước mới" type="number" value={chiSoNuocMoi} onChange={(e) => setChiSoNuocMoi(e.target.value)} placeholder="Nhập số mới..." className="max-w-xs" />
                                     </div>
                                     <div className="mb-6 p-4 border rounded-lg bg-gray-50">
                                         <div className="flex items-center mb-3">
-                                            <input type="checkbox" id="manualAdj" checked={hasAdjustment} onChange={() => setHasAdjustment(!hasAdjustment)} className="w-4 h-4 text-indigo-600 rounded cursor-pointer" />
+                                            <input type="checkbox" id="manualAdj" checked={hasAdjustment} onChange={() => setHasAdjustment(!hasAdjustment)} className="w-4 h-4 text-primary rounded cursor-pointer" />
                                             <label htmlFor="manualAdj" className="ml-2 text-sm font-medium text-gray-700 cursor-pointer">Điều chỉnh (Thêm / Bớt tiền)</label>
                                         </div>
                                         {hasAdjustment && (
@@ -415,7 +415,7 @@ function BillingCalculator() {
                                                     <span>{tongTien.adjustmentNote}</span><span>{formatCurrency(tongTien.adjustmentAmount)}</span>
                                                 </div>
                                             )}
-                                            <div className="flex justify-between text-xl font-bold text-indigo-700 border-t pt-3 mt-3"><span>TỔNG CỘNG</span><span>{formatCurrency(tongTien.tongTien)} đ</span></div>
+                                            <div className="flex justify-between text-xl font-bold text-primary-dark border-t pt-3 mt-3"><span>TỔNG CỘNG</span><span>{formatCurrency(tongTien.tongTien)} đ</span></div>
                                         </div>
                                         <Button onClick={luuHoaDonThuCong} variant="success" fullWidth className="mt-6" disabled={isProcessing}>
                                             {isProcessing ? "Đang xử lý..." : "Lưu & Cập nhật"}
@@ -442,23 +442,23 @@ function BillingCalculator() {
 
                             <div
                                 className={`border-2 border-dashed rounded-xl p-8 transition-all duration-200 flex flex-col items-center justify-center text-center cursor-pointer relative min-h-[160px]
-                            ${isDragging ? "border-indigo-500 bg-indigo-50 scale-[1.01]" : "border-gray-300 bg-white hover:bg-gray-50"}
+                            ${isDragging ? "border-primary bg-primary/5 scale-[1.01]" : "border-gray-300 bg-white hover:bg-gray-50"}
                         `}
                                 onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
                             >
                                 {isReadingFile ? (
                                     <div className="flex flex-col items-center animate-fade-in">
-                                        <svg className="animate-spin h-10 w-10 text-indigo-600 mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                        <svg className="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                         </svg>
-                                        <span className="text-indigo-600 font-bold">Đang đọc file...</span>
+                                        <span className="text-primary font-bold">Đang đọc file...</span>
                                     </div>
                                 ) : (
                                     <>
                                         <input type="file" accept=".xlsx, .xls" onChange={(e) => processExcelFile(e.target.files[0])} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
                                         <div className="pointer-events-none">
-                                            <div className="bg-indigo-100 text-indigo-600 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3">
+                                            <div className="bg-primary/20 text-primary w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3">
                                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" /></svg>
                                             </div>
                                             <h4 className="font-bold text-gray-800 text-lg">{excelFile ? excelFile.name : "Kéo thả file Excel vào đây"}</h4>
@@ -472,7 +472,7 @@ function BillingCalculator() {
                                 <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden animate-fade-in-up">
                                     <div className="p-5 border-b bg-gray-50 flex flex-col md:flex-row justify-between items-center gap-4">
                                         <div className="flex items-center gap-3">
-                                            <div className="bg-indigo-600 text-white font-bold w-8 h-8 flex items-center justify-center rounded-full">3</div>
+                                            <div className="bg-primary text-white font-bold w-8 h-8 flex items-center justify-center rounded-full">3</div>
                                             <h4 className="font-bold text-gray-800">Kiểm tra & Xác nhận</h4>
                                         </div>
                                         <div className="flex gap-2 text-sm">
@@ -500,7 +500,7 @@ function BillingCalculator() {
 
                                                         {/* CỘT PHÒNG: Canh giữa, style Badge */}
                                                         <td className="px-6 py-4 font-bold text-gray-900 text-center">
-                                                            <span className="inline-block bg-white text-indigo-700 px-3 py-1 rounded-lg border border-indigo-100 shadow-sm">
+                                                            <span className="inline-block bg-white text-primary px-3 py-1 rounded-lg border border-primary/20 shadow-sm">
                                                                 {item.data.soPhong}
                                                             </span>
                                                         </td>
@@ -510,7 +510,7 @@ function BillingCalculator() {
                                                                 <td className="px-6 py-4">
                                                                     <div className="flex flex-col gap-1">
                                                                         <div className="flex items-center gap-2 text-xs text-gray-500">
-                                                                            <span>Điện:</span> <span className="font-medium text-gray-700">{item.data.chiSoDienCu} → <b className="text-indigo-600">{item.data.chiSoDienMoi}</b></span>
+                                                                            <span>Điện:</span> <span className="font-medium text-gray-700">{item.data.chiSoDienCu} → <b className="text-primary">{item.data.chiSoDienMoi}</b></span>
                                                                         </div>
                                                                         <span className="text-xs text-gray-400">Tiêu thụ: {item.data.chiSoDienMoi - item.data.chiSoDienCu} kWh</span>
                                                                     </div>
@@ -518,7 +518,7 @@ function BillingCalculator() {
                                                                 <td className="px-6 py-4">
                                                                     <div className="flex flex-col gap-1">
                                                                         <div className="flex items-center gap-2 text-xs text-gray-500">
-                                                                            <span>Nước:</span> <span className="font-medium text-gray-700">{item.data.chiSoNuocCu} → <b className="text-indigo-600">{item.data.chiSoNuocMoi}</b></span>
+                                                                            <span>Nước:</span> <span className="font-medium text-gray-700">{item.data.chiSoNuocCu} → <b className="text-primary">{item.data.chiSoNuocMoi}</b></span>
                                                                         </div>
                                                                         <span className="text-xs text-gray-400">Tiêu thụ: {item.data.chiSoNuocMoi - item.data.chiSoNuocCu} m³</span>
                                                                     </div>
@@ -533,7 +533,7 @@ function BillingCalculator() {
                                                                         </div>
                                                                     ) : <span className="text-gray-400">-</span>}
                                                                 </td>
-                                                                <td className="px-6 py-4 font-bold text-indigo-700 text-base">
+                                                                <td className="px-6 py-4 font-bold text-primary-dark text-base">
                                                                     {formatCurrency(item.data.tongTien)}
                                                                 </td>
                                                             </>

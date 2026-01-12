@@ -158,9 +158,9 @@ function CreateBoardingHouse() {
 
   return (
     <div className="section-card">
-      <div className="flex justify-between items-center mb-6">
+      <div className="relative flex flex-col md:flex-row items-center justify-center mb-6">
         <h2 className="page-title mb-0">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-primary">
             <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
           </svg>
           Thêm nhà trọ mới
@@ -169,7 +169,7 @@ function CreateBoardingHouse() {
         <button
           type="button"
           onClick={handleReset}
-          className="text-gray-500 hover:text-red-500 text-sm font-medium underline"
+          className="mt-4 md:mt-0 md:absolute md:right-0 bg-gray-100 hover:bg-gray-200 text-gray-600 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
         >
           Nhập lại
         </button>
@@ -183,7 +183,7 @@ function CreateBoardingHouse() {
               type="text"
               value={tenNhaTro}
               onChange={(e) => setTenNhaTro(e.target.value)}
-              className="form-input"
+              className="form-input max-w-md"
               placeholder="VD: Nhà trọ Xanh"
               required
             />
@@ -197,7 +197,7 @@ function CreateBoardingHouse() {
               onChange={handleSoPhongChange}
               min="1"
               max="200"
-              className="form-input"
+              className="form-input max-w-[150px]"
               placeholder="Nhập số phòng..."
               required
             />
@@ -236,7 +236,7 @@ function CreateBoardingHouse() {
               value={formatCurrency(giaDien)}
               onChange={(e) => setGiaDien(unformatCurrency(e.target.value))}
               required
-              className="form-input"
+              className="form-input max-w-xs"
               placeholder="VD: 3,500"
             />
           </div>
@@ -248,7 +248,7 @@ function CreateBoardingHouse() {
               value={formatCurrency(giaNuoc)}
               onChange={(e) => setGiaNuoc(unformatCurrency(e.target.value))}
               required
-              className="form-input"
+              className="form-input max-w-xs"
               placeholder="VD: 20,000"
             />
           </div>
@@ -261,7 +261,7 @@ function CreateBoardingHouse() {
               onChange={(e) => setNgayTinhTien(e.target.value)}
               min="1"
               max="31"
-              className="form-input"
+              className="form-input max-w-[100px]"
               placeholder="VD: 15"
             />
           </div>
@@ -277,7 +277,7 @@ function CreateBoardingHouse() {
               <button
                 type="button"
                 onClick={applyPriceToAll}
-                className="text-xs bg-indigo-100 text-indigo-700 px-3 py-1.5 rounded hover:bg-indigo-200 font-medium transition"
+                className="text-xs bg-primary/10 text-primary-dark px-3 py-1.5 rounded hover:bg-primary/20 font-medium transition"
               >
                 Áp dụng giá phòng đầu tiên cho tất cả
               </button>
@@ -285,7 +285,7 @@ function CreateBoardingHouse() {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {phongData.map((phong, index) => (
-                <div key={index} className="bg-white border border-gray-200 rounded-lg p-3 shadow-sm hover:border-indigo-300 transition-colors">
+                <div key={index} className="bg-white border border-gray-200 rounded-lg p-3 shadow-sm hover:border-primary/40 transition-colors">
 
                   <div className="flex justify-between items-center mb-2">
                     <span className="font-bold text-gray-700 bg-gray-100 px-2 py-0.5 rounded text-xs">P.{phong.soPhong}</span>
@@ -295,7 +295,7 @@ function CreateBoardingHouse() {
                         id={`no-internet-${index}`}
                         checked={phong.khongInternet}
                         onChange={() => handleToggleInternet(index)}
-                        className="w-3.5 h-3.5 text-indigo-600 rounded border-gray-300"
+                        className="w-3.5 h-3.5 text-primary rounded border-gray-300"
                       />
                       <label htmlFor={`no-internet-${index}`} className="ml-1 text-[10px] text-gray-500 cursor-pointer select-none">
                         Không Internet

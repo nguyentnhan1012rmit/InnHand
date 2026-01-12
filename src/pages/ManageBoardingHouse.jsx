@@ -230,9 +230,9 @@ function ManageBoardingHouse() {
   return (
     <div className="section-card">
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row justify-between items-center mb-6 border-b pb-4">
+      <div className="flex justify-center items-center mb-6">
         <h2 className="page-title border-none mb-0">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600 inline-block mr-2">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-primary inline-block mr-2">
             <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
           </svg>
           Quản lý & Cấu hình
@@ -263,8 +263,8 @@ function ManageBoardingHouse() {
           {/* CỘT TRÁI: THÔNG TIN NHÀ */}
           <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm h-fit">
             <div className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3">
-              <div className="bg-indigo-50 p-2 rounded-lg">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 text-indigo-600">
+              <div className="bg-primary/10 p-2 rounded-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 text-primary">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Z" />
                 </svg>
               </div>
@@ -400,7 +400,7 @@ function ManageBoardingHouse() {
               <div className="space-y-5 animate-fade-in">
                 {/* ROOM BADGE HIỂN THỊ SỐ PHÒNG ĐANG CHỌN */}
                 <div className="text-center mb-4">
-                  <span className="inline-block bg-white text-indigo-700 font-bold px-4 py-2 rounded-lg border border-indigo-200 shadow-sm text-lg">
+                  <span className="inline-block bg-white text-primary font-bold px-4 py-2 rounded-lg border border-primary/20 shadow-sm text-lg">
                     Phòng {roomForm.soPhong}
                   </span>
                 </div>
