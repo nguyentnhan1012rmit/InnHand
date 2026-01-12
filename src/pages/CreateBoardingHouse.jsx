@@ -25,22 +25,22 @@ function CreateBoardingHouse() {
       setPhongData([]);
       return;
     }
-    
+
     const count = parseInt(val);
     if (count < 0) return;
 
     setSoPhong(count);
-    
+
     // Tự động sinh danh sách phòng
     const danhSachPhong = [];
     for (let i = 1; i <= count; i++) {
       const tenPhong = i === 13 ? "12A" : i > 13 ? i : i;
-      danhSachPhong.push({ 
-        soPhong: tenPhong, 
-        gia: "", 
+      danhSachPhong.push({
+        soPhong: tenPhong,
+        gia: "",
         khongInternet: false,
-        chiSoDien: "", 
-        chiSoNuoc: ""  
+        chiSoDien: "",
+        chiSoNuoc: ""
       });
     }
     setPhongData(danhSachPhong);
@@ -137,7 +137,7 @@ function CreateBoardingHouse() {
       await Promise.all(roomPromises);
 
       toast.success("Tạo nhà trọ mới thành công!");
-      
+
       // Reset form
       setTenNhaTro("");
       setSoPhong(0);
@@ -157,7 +157,7 @@ function CreateBoardingHouse() {
   };
 
   return (
-    <div className="section-card max-w-4xl mx-auto">
+    <div className="section-card">
       <div className="flex justify-between items-center mb-6">
         <h2 className="page-title mb-0">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600">
@@ -165,9 +165,9 @@ function CreateBoardingHouse() {
           </svg>
           Thêm nhà trọ mới
         </h2>
-        
-        <button 
-          type="button" 
+
+        <button
+          type="button"
           onClick={handleReset}
           className="text-gray-500 hover:text-red-500 text-sm font-medium underline"
         >
@@ -273,7 +273,7 @@ function CreateBoardingHouse() {
               <h4 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
                 Danh sách phòng ({phongData.length})
               </h4>
-              
+
               <button
                 type="button"
                 onClick={applyPriceToAll}
@@ -282,11 +282,11 @@ function CreateBoardingHouse() {
                 Áp dụng giá phòng đầu tiên cho tất cả
               </button>
             </div>
-            
+
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {phongData.map((phong, index) => (
                 <div key={index} className="bg-white border border-gray-200 rounded-lg p-3 shadow-sm hover:border-indigo-300 transition-colors">
-                  
+
                   <div className="flex justify-between items-center mb-2">
                     <span className="font-bold text-gray-700 bg-gray-100 px-2 py-0.5 rounded text-xs">P.{phong.soPhong}</span>
                     <div className="flex items-center">

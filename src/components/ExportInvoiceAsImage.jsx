@@ -4,7 +4,7 @@ import { saveAs } from "file-saver";
 import InvoiceImagePreview from "./InvoiceImagePreview";
 import { toast } from "react-toastify";
 
-function ExportInvoiceAsImage({ bill, houseDetails, qrCodeUrl }) {
+function ExportInvoiceAsImage({ bill, houseDetails, billingInfo }) {
   const hiddenRef = useRef();
 
   const handleCopy = async () => {
@@ -54,7 +54,7 @@ function ExportInvoiceAsImage({ bill, houseDetails, qrCodeUrl }) {
     <>
       <button
         onClick={handleCopy}
-        className="text-gray-400 hover:text-indigo-600 transition-colors duration-200 p-1 rounded-full hover:bg-indigo-50 mr-2"
+        className="text-gray-400 hover:text-indigo-600 transition-colors duration-200 p-1 rounded-full hover:bg-indigo-50"
         title="Copy ảnh hóa đơn"
       >
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
@@ -75,7 +75,7 @@ function ExportInvoiceAsImage({ bill, houseDetails, qrCodeUrl }) {
       {/* Vùng render ẩn */}
       <div style={{ position: "absolute", left: "-9999px", top: 0 }}>
         <div ref={hiddenRef} className="bg-white p-4">
-          <InvoiceImagePreview bill={bill} houseName={houseDetails} qrCodeUrl={qrCodeUrl} />
+          <InvoiceImagePreview bill={bill} houseName={houseDetails} billingInfo={billingInfo} />
         </div>
       </div>
     </>

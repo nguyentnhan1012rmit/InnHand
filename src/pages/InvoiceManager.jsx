@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { db } from "../firebaseConfig";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs, query, where, doc, getDoc } from "firebase/firestore";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import * as XLSX from "xlsx";
@@ -10,6 +10,7 @@ import { useAuth } from "../context/AuthContext";
 // Import components
 import ExportInvoiceAsImage from "../components/ExportInvoiceAsImage";
 import ExportAllInvoicesAsZip from "../components/ExportAllInvoicesAsZip";
+import InvoicePreviewModal from "../components/InvoicePreviewModal";
 
 function InvoiceManager() {
   const { currentUser } = useAuth();
@@ -24,6 +25,39 @@ function InvoiceManager() {
   const [loading, setLoading] = useState(false);
 
   const [sortConfig, setSortConfig] = useState({ key: 'time', direction: 'desc' });
+
+  // State thông tin thanh toán (Bank + QR)
+  const [billingInfo, setBillingInfo] = useState({
+    bankName: "",
+    bankAccount: "",
+    bankHolder: "",
+    qrCodeUrl: ""
+  });
+
+  const [previewBill, setPreviewBill] = useState(null); // State cho modal preview
+
+  // 0. Tải thông tin thanh toán của chủ trọ
+  useEffect(() => {
+    const fetchBillingInfo = async () => {
+      if (!currentUser?.uid) return;
+      try {
+        const userDocRef = doc(db, "users", currentUser.uid);
+        const userSnap = await getDoc(userDocRef);
+        if (userSnap.exists()) {
+          const data = userSnap.data();
+          setBillingInfo({
+            bankName: data.bankName || "",
+            bankAccount: data.bankAccount || "",
+            bankHolder: data.bankHolder || "",
+            qrCodeUrl: data.qrCodeUrl || ""
+          });
+        }
+      } catch (error) {
+        console.error("Lỗi tải thông tin thanh toán:", error);
+      }
+    };
+    fetchBillingInfo();
+  }, [currentUser]);
 
   // 1. Tải danh sách nhà trọ
   useEffect(() => {
@@ -176,8 +210,8 @@ function InvoiceManager() {
   const totalRevenue = sortedBills.reduce((sum, b) => sum + (b.tongTien || 0), 0);
 
   // --- STYLES ĐỒNG BỘ ---
-  const thBase = "px-4 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition select-none group whitespace-nowrap align-middle border-b";
-  const tdBase = "px-4 py-4 whitespace-nowrap text-sm text-gray-700 align-middle border-b";
+  const thBase = "px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition select-none group whitespace-nowrap align-middle border-b";
+  const tdBase = "px-3 py-3 whitespace-nowrap text-sm text-gray-700 align-middle border-b";
 
   const thCenter = `${thBase} text-center`;
   const thLeft = `${thBase} text-left`;
@@ -188,7 +222,7 @@ function InvoiceManager() {
   const divLeft = "flex items-center justify-start gap-1";
 
   return (
-    <div className="section-card max-w-7xl mx-auto">
+    <div className="section-card">
       <div className="flex flex-col md:flex-row justify-between items-center mb-6 border-b pb-4">
         <h2 className="page-title border-none mb-0">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600 inline-block mr-2">
@@ -292,8 +326,8 @@ function InvoiceManager() {
                   <th className={thLeft} onClick={() => requestSort('tienInternet')}>
                     <div className={divLeft}>Net <SortIcon column="tienInternet" /></div>
                   </th>
-                  <th className={thLeft} onClick={() => requestSort('adjustmentAmount')}>
-                    <div className={divLeft}>Điều chỉnh <SortIcon column="adjustmentAmount" /></div>
+                  <th className={`${thLeft} w-24`} onClick={() => requestSort('adjustmentAmount')}>
+                    <div className={divLeft}>Đ.Chỉnh <SortIcon column="adjustmentAmount" /></div>
                   </th>
                   <th className={thLeft} onClick={() => requestSort('tongTien')}>
                     <div className={divLeft}>Tổng cộng <SortIcon column="tongTien" /></div>
@@ -320,14 +354,14 @@ function InvoiceManager() {
                     <td className={tdLeft}>{formatCurrency(bill.tienInternet)}</td>
 
                     {/* UI CỘT ĐIỀU CHỈNH MỚI */}
-                    <td className={tdLeft}>
+                    <td className={`${tdLeft} whitespace-normal max-w-[120px]`}>
                       {bill.adjustmentAmount !== 0 ? (
                         <div className="flex flex-col items-start">
                           <span className={`font-bold ${bill.adjustmentAmount > 0 ? "text-orange-600" : "text-emerald-600"}`}>
                             {formatCurrency(bill.adjustmentAmount)}
                           </span>
                           {bill.adjustmentNote && (
-                            <span className="text-xs text-gray-500 italic">{bill.adjustmentNote}</span>
+                            <span className="text-[10px] text-gray-500 italic break-words leading-tight">{bill.adjustmentNote}</span>
                           )}
                         </div>
                       ) : <span className="text-gray-300 pl-2">-</span>}
@@ -337,11 +371,25 @@ function InvoiceManager() {
                       <span className="font-bold text-indigo-700 text-base">{formatCurrency(bill.tongTien)}</span>
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-center">
-                      <ExportInvoiceAsImage
-                        bill={bill}
-                        houseDetails={getHouseDetails(bill.houseId)}
-                        qrCodeUrl={currentUser?.qrCodeUrl}
-                      />
+                      <div className="flex items-center justify-center gap-1">
+                        {/* Nút Xem Trước (Mắt) */}
+                        <button
+                          onClick={() => setPreviewBill(bill)}
+                          className="text-gray-400 hover:text-indigo-600 transition-colors duration-200 p-1 rounded-full hover:bg-indigo-50"
+                          title="Xem trước hóa đơn"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                          </svg>
+                        </button>
+
+                        <ExportInvoiceAsImage
+                          bill={bill}
+                          houseDetails={getHouseDetails(bill.houseId)}
+                          billingInfo={billingInfo}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -356,6 +404,16 @@ function InvoiceManager() {
           </svg>
           <p className="text-gray-500">Không có hóa đơn nào cho tháng {selectedMonth}/{selectedYear}.</p>
         </div>
+      )}
+      {/* Modal Preview */}
+      {previewBill && (
+        <InvoicePreviewModal
+          isOpen={!!previewBill}
+          onClose={() => setPreviewBill(null)}
+          bill={previewBill}
+          houseDetails={getHouseDetails(previewBill.houseId)}
+          billingInfo={billingInfo}
+        />
       )}
     </div>
   );

@@ -228,7 +228,7 @@ function ManageBoardingHouse() {
   };
 
   return (
-    <div className="section-card max-w-6xl mx-auto">
+    <div className="section-card">
       {/* HEADER */}
       <div className="flex flex-col md:flex-row justify-between items-center mb-6 border-b pb-4">
         <h2 className="page-title border-none mb-0">

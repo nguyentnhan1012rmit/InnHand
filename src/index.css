@@ -19,7 +19,7 @@
 
   /* Layout Containers */
   .page-container {
-    @apply max-w-6xl mx-auto p-6;
+    @apply w-full max-w-[90%] mx-auto p-4;
   }
 
   .section-card {

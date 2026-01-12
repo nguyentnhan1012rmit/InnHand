@@ -324,7 +324,7 @@ function BillingCalculator() {
     // 7. RENDER GIAO DIỆN
     // ==========================================
     return (
-        <div className="section-card max-w-6xl mx-auto">
+        <div className="section-card">
             <div className="flex flex-col md:flex-row justify-between items-center mb-6 border-b pb-4">
                 <h2 className="page-title border-none mb-0">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-indigo-600 inline-block mr-2">

@@ -4,11 +4,12 @@ import { formatCurrency } from "../utils/formatters";
 // ⚠️ Đảm bảo file qr.png có trong thư mục public
 // const QR_CODE_SRC = "/qr.png"; // Fallback cũ
 
-function InvoiceImagePreview({ bill, houseName, qrCodeUrl }) {
+function InvoiceImagePreview({ bill, houseName, billingInfo }) {
   // ... (khai báo biến)
 
   // Use prop or fallback
-  const finalQr = qrCodeUrl;
+  const { qrCodeUrl, bankName, bankAccount, bankHolder } = billingInfo || {};
+
   const {
     soPhong,
     thang,
@@ -113,40 +114,52 @@ function InvoiceImagePreview({ bill, houseName, qrCodeUrl }) {
       {/* 4. Footer */}
       <div className="border-t-2 border-gray-800 pt-4 flex justify-between items-end">
 
-        {/* QR Code */}
-        <div className="flex flex-col items-center gap-1">
-          <div className="w-32 h-32 border border-gray-200 p-1 rounded bg-white shadow-sm flex items-center justify-center relative overflow-hidden">
-            {finalQr ? (
-              <>
-                <img
-                  src={finalQr}
-                  alt="QR"
-                  className="w-full h-full object-contain"
-                  onError={() => setImgError(true)}
-                />
-                {imgError && (
-                  <div className="absolute inset-0 bg-gray-50 flex flex-col items-center justify-center text-center p-2">
-                    <span className="text-[10px] text-red-400 font-bold">Lỗi ảnh</span>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="flex flex-col items-center justify-center text-center p-2 bg-gray-50 w-full h-full">
-                <span className="text-[9px] text-gray-400 mb-1">Chưa thiết lập</span>
-                <span className="text-[8px] text-gray-300 italic">(Vào Profile để setup)</span>
-              </div>
-            )}
+        {/* Left: Payment Info (QR + Bank) */}
+        <div className="flex items-start gap-4">
+          {/* QR Code */}
+          <div className="flex flex-col items-center gap-1">
+            <div className="w-28 h-28 border border-gray-200 p-1 rounded bg-white shadow-sm flex items-center justify-center relative overflow-hidden">
+              {qrCodeUrl ? (
+                <>
+                  <img
+                    src={qrCodeUrl}
+                    alt="QR"
+                    className="w-full h-full object-contain"
+                    onError={() => setImgError(true)}
+                  />
+                  {imgError && (
+                    <div className="absolute inset-0 bg-gray-50 flex flex-col items-center justify-center text-center p-2">
+                      <span className="text-[10px] text-red-400 font-bold">Lỗi ảnh</span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center p-2 bg-gray-50 w-full h-full">
+                  <span className="text-[9px] text-gray-400">No QR</span>
+                </div>
+              )}
+            </div>
+            <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Quét mã</span>
           </div>
-          <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Quét mã</span>
+
+          {/* Bank Info (Small) */}
+          {(bankName || bankAccount) && (
+            <div className="flex flex-col text-[10px] text-gray-600 space-y-1 mt-1 max-w-[140px]">
+              <span className="font-bold text-gray-800 uppercase border-b border-gray-300 pb-0.5 mb-0.5 inline-block w-full">Chuyển khoản</span>
+              {bankName && <div className="break-words"><span className="font-semibold text-gray-700">NH:</span> {bankName}</div>}
+              {bankAccount && <div className="break-words"><span className="font-semibold text-gray-700">STK:</span> <span className="font-bold text-blue-800">{bankAccount}</span></div>}
+              {bankHolder && <div className="break-words"><span className="font-semibold text-gray-700">CTK:</span> <span className="uppercase">{bankHolder}</span></div>}
+            </div>
+          )}
         </div>
 
-        {/* Tổng tiền */}
+        {/* Right: Tổng tiền */}
         <div className="text-right">
           <div className="flex items-baseline justify-end gap-2">
             <span className="text-base font-bold text-gray-800 uppercase">TỔNG CỘNG:</span>
             <span className="text-3xl font-bold text-red-600 leading-none">{formatCurrency(tongTien)}</span>
           </div>
-          <p className="text-[11px] text-gray-400 italic mt-1">(Vui lòng kiểm tra kĩ trước khi thanh toán)</p>
+          <p className="text-[11px] text-gray-400 italic mt-1">(Vui lòng thanh toán đúng hạn)</p>
         </div>
       </div>
 

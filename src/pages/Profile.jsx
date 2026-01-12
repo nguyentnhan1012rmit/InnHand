@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import { db, storage } from "../firebaseConfig";
+import { db } from "../firebaseConfig";
 import { doc, setDoc, getDoc } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+// import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { toast } from "react-toastify";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
@@ -64,14 +64,25 @@ function Profile() {
       setLoading(true);
       let newQrUrl = qrCodeUrl;
 
-      // 1. Upload ảnh nếu có chọn file mới
+      // 1. Nếu có file mới -> Chuyển sang Base64 và lưu trực tiếp
       if (qrFile) {
-        const fileRef = ref(storage, `qrcodes/${currentUser.uid}_${Date.now()}`);
-        await uploadBytes(fileRef, qrFile);
-        newQrUrl = await getDownloadURL(fileRef);
+        // Kiểm tra kích thước file (giới hạn 500KB để tránh quá tải Firestore)
+        if (qrFile.size > 500 * 1024) {
+          toast.warning("Ảnh QR Code quá lớn. Vui lòng chọn ảnh nhỏ hơn 500KB.");
+          setLoading(false);
+          return;
+        }
+
+        // Convert file to Base64
+        newQrUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.readAsDataURL(qrFile);
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = (error) => reject(error);
+        });
       }
 
-      // 2. Lưu vào Firestore
+      // 2. Lưu vào Firestore (Lưu chuỗi Base64 trực tiếp vào field qrCodeUrl)
       const userRef = doc(db, "users", currentUser.uid);
       await setDoc(userRef, {
         bankName,
@@ -85,12 +96,42 @@ function Profile() {
       toast.success("Cập nhật thông tin thanh toán thành công!");
 
     } catch (error) {
-      console.error("Lỗi upload/lưu:", error);
+      console.error("Lỗi lưu thông tin:", error);
       toast.error("Có lỗi xảy ra khi lưu thông tin.");
     } finally {
       setLoading(false);
     }
   }
+
+  // Xử lý Xóa thông tin Billing
+  const handleDeleteBillingInfo = async () => {
+    if (!window.confirm("Bạn có chắc chắn muốn xóa toàn bộ thông tin thanh toán (Ngân hàng & QR Code)?")) return;
+
+    try {
+      setLoading(true);
+
+      const userRef = doc(db, "users", currentUser.uid);
+      await setDoc(userRef, {
+        bankName: "",
+        bankAccount: "",
+        bankHolder: "",
+        qrCodeUrl: ""
+      }, { merge: true });
+
+      setBankName("");
+      setBankAccount("");
+      setBankHolder("");
+      setQrCodeUrl("");
+      setQrFile(null);
+
+      toast.success("Đã xóa thông tin thanh toán!");
+    } catch (error) {
+      console.error("Lỗi xóa:", error);
+      toast.error("Có lỗi xảy ra khi xóa.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Xử lý đổi mật khẩu
   const handleChangePassword = async (e) => {
@@ -118,7 +159,7 @@ function Profile() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto pb-10">
+    <div className="pb-10">
       <div className="flex items-center gap-3 mb-8">
         <div className="p-3 bg-indigo-100 rounded-xl text-indigo-600 shadow-sm">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8">
@@ -161,7 +202,7 @@ function Profile() {
               <div>
                 <input type="password" ref={passwordConfirmRef} className="form-input" placeholder="Xác nhận mật khẩu" required />
               </div>
-              <Button variant="secondary" fullWidth disabled={loading}>Cập nhật mật khẩu</Button>
+              <Button variant="primary" fullWidth disabled={loading}>Cập nhật mật khẩu</Button>
             </form>
           </div>
         </div>
@@ -179,8 +220,8 @@ function Profile() {
               <div className="space-y-5">
                 <h6 className="font-bold text-gray-700 uppercase text-xs tracking-wider border-b pb-1">Thông tin ngân hàng</h6>
                 <Input label="Tên Ngân hàng" value={bankName} onChange={e => setBankName(e.target.value)} placeholder="VD: Vietcombank, TPBank..." />
-                <Input label="Chủ tài khoản" value={bankHolder} onChange={e => setBankHolder(e.target.value)} placeholder="VD: NGUYEN VAN A" />
                 <Input label="Số tài khoản" value={bankAccount} onChange={e => setBankAccount(e.target.value)} placeholder="VD: 0123xxx..." />
+                <Input label="Chủ tài khoản" value={bankHolder} onChange={e => setBankHolder(e.target.value)} placeholder="VD: NGUYEN VAN A" />
               </div>
 
               {/* QR Code Upload */}
@@ -211,20 +252,33 @@ function Profile() {
                   )}
                 </div>
 
-                <p className="text-xs text-gray-500 italic text-center">
-                  Upload ảnh QR Code của bạn để hiển thị trên hóa đơn khi xuất file ảnh.
+                <p className="text-[11px] text-gray-400 italic text-center mt-2">
+                  *Lưu ý: Ảnh dung lượng dưới 500KB
                 </p>
               </div>
             </div>
 
-            <div className="mt-8 pt-6 border-t border-gray-100">
-              <Button onClick={handleUpdateBillingInfo} disabled={loading} variant="success" className="px-8 w-full md:w-auto">
-                {loading ? "Đang lưu..." : "Lưu Cấu Hình Thanh Toán"}
+            <div className="mt-8 pt-6 flex flex-col sm:flex-row gap-3 justify-center">
+              <Button
+                onClick={handleUpdateBillingInfo}
+                disabled={loading}
+                className="w-full sm:w-auto px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 rounded-lg font-medium"
+              >
+                {loading ? "Đang lưu..." : "Lưu Cấu Hình"}
               </Button>
+
+              {(qrCodeUrl || bankAccount) && (
+                <button
+                  onClick={handleDeleteBillingInfo}
+                  disabled={loading}
+                  className="w-full sm:w-auto px-6 py-2.5 border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded-lg transition-colors font-medium text-sm"
+                >
+                  Xóa thông tin
+                </button>
+              )}
             </div>
           </div>
         </div>
-
       </div>
     </div>
   );
