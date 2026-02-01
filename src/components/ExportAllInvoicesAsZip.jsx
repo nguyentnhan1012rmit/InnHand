@@ -5,7 +5,7 @@ import { saveAs } from "file-saver";
 import InvoiceImagePreview from "./InvoiceImagePreview";
 import { toast } from "react-toastify";
 
-function ExportAllInvoicesAsZip({ bills, houseName, thang, nam, houses = [] }) {
+function ExportAllInvoicesAsZip({ bills, houseName, thang, nam, houses = [], billingInfo }) {
   const containerRef = useRef();
 
   const handleExportAll = async () => {
@@ -67,7 +67,7 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam, houses = [] }) {
           const currentHouse = houses.find(h => h.id === bill.houseId);
           return (
             <div key={bill.id} id={`invoice-hidden-${index}`} className="bg-white p-4">
-              <InvoiceImagePreview bill={bill} houseName={currentHouse} />
+              <InvoiceImagePreview bill={bill} houseName={currentHouse} billingInfo={billingInfo} />
             </div>
           );
         })}

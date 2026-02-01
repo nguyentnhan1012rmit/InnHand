@@ -293,6 +293,7 @@ function InvoiceManager() {
             thang={selectedMonth}
             nam={selectedYear}
             houses={houses}
+            billingInfo={billingInfo}
           />
         </div>
       </div>

@@ -141,14 +141,25 @@ function BillingCalculator() {
                 where("roomId", "==", selectedRoom.id), where("thang", "==", thang), where("nam", "==", nam)
             );
             const snapshotCheck = await getDocs(qCheck);
-            const billPayload = { ...tongTien, createdAt: new Date() };
+            // Fix for luuHoaDonThuCong starts around line 144
+            const billPayload = {
+                ...tongTien,
+                thang,
+                nam,
+                createdAt: new Date()
+            };
 
             if (!snapshotCheck.empty) {
                 if (!window.confirm(`Phòng ${selectedRoom.soPhong} đã có hóa đơn. Cập nhật đè lên?`)) {
                     setIsProcessing(false); return;
                 }
                 const oldId = snapshotCheck.docs[0].id;
-                await updateDoc(doc(db, "bills", oldId), { ...tongTien, updatedAt: new Date() });
+                await updateDoc(doc(db, "bills", oldId), {
+                    ...tongTien,
+                    thang,
+                    nam,
+                    updatedAt: new Date()
+                });
             } else {
                 await addDoc(collection(db, "bills"), billPayload);
             }
@@ -291,6 +302,8 @@ function BillingCalculator() {
                 // Fix: Không được pass undefined vào Firestore.
                 const payload = {
                     ...data,
+                    thang,
+                    nam,
                     updatedAt: Timestamp.now()
                 };
                 if (!existingBillId) {
