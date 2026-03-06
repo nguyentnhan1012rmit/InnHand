@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { useContext, useState, useEffect } from "react";
 import { auth, db } from "../firebaseConfig";
 import {
@@ -9,7 +10,7 @@ import {
   updateProfile,
   updatePassword
 } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore"; // Import setDoc để tự động fix data nếu thiếu
+import { doc, getDoc, setDoc } from "firebase/firestore";
 
 const AuthContext = React.createContext();
 
@@ -49,47 +50,36 @@ export function AuthProvider({ children }) {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         try {
-          // --- LOGIC MỚI ĐÃ SỬA: Hardcode quyền cho admin@admin.com ---
           let role = "user";
 
-          // 1. Nếu là admin tổng -> Luôn luôn là ADMIN
-          if (user.email === 'admin@admin.com') {
-            role = "admin";
-            // 2. Các user khác thì check DB
-            const userDocRef = doc(db, "users", user.uid);
-            const userDocSnap = await getDoc(userDocRef);
+          // Secure Role Check: Always verify role via Firestore database, never hardcode based on email
+          const userDocRef = doc(db, "users", user.uid);
+          const userDocSnap = await getDoc(userDocRef);
 
-            if (userDocSnap.exists()) {
-              const data = userDocSnap.data();
-              role = data.role || "user";
-              // Merge thêm thông tin bank, qrCodeUrl nếu có
-              Object.assign(user, data);
-            }
+          if (userDocSnap.exists()) {
+            const data = userDocSnap.data();
+            role = data.role || "user";
+            // Merge additional info like bank, qrCodeUrl if present
+            Object.assign(user, data);
+          } else {
+            // Auto-create standard user document for new signups
+            await setDoc(userDocRef, {
+              uid: user.uid,
+              email: user.email,
+              role: "user",
+              displayName: user.displayName || "Boarding House App User",
+              createdAt: new Date()
+            });
           }
 
-          // Gắn role vào object user
+          // Attach role to user object
           const userWithRole = { ...user, role: role };
           setCurrentUser(userWithRole);
 
-          // Tự động tạo data trong Firestore cho admin nếu chưa có (Để hiện trong danh sách quản lý)
-          if (user.email === 'admin@admin.com') {
-            const adminRef = doc(db, "users", user.uid);
-            const adminSnap = await getDoc(adminRef);
-            if (!adminSnap.exists()) {
-              await setDoc(adminRef, {
-                uid: user.uid,
-                email: user.email,
-                role: "admin",
-                displayName: "Super Admin",
-                createdAt: new Date()
-              });
-            }
-          }
-
         } catch (error) {
-          console.error("Lỗi lấy thông tin user:", error);
-          // Fallback an toàn
-          setCurrentUser({ ...user, role: user.email === 'admin@admin.com' ? 'admin' : 'user' });
+          console.error("Error fetching user data/role:", error);
+          // Safe fallback
+          setCurrentUser({ ...user, role: "user" });
         }
       } else {
         setCurrentUser(null);
@@ -112,7 +102,17 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {loading ? (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50">
+          <svg className="animate-spin h-10 w-10 text-primary mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          <p className="text-gray-500 font-medium animate-pulse">Đang kết nối...</p>
+        </div>
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   );
 }

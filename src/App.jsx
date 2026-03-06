@@ -37,15 +37,15 @@ function App() {
               <Route path="/forgot-password" element={<ForgotPassword />} />
 
               {/* Private Routes */}
-              <Route path="/profile" element={<PrivateRoute><div className="py-8"><Profile /></div></PrivateRoute>} />
+              <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
 
               {/* ADMIN ROUTE: Được bảo vệ bởi check role */}
-              <Route path="/admin" element={<AdminRoute><div className="py-8"><AdminDashboard /></div></AdminRoute>} />
+              <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
 
-              <Route path="/create-house" element={<PrivateRoute><div className="py-8"><CreateBoardingHouse /></div></PrivateRoute>} />
-              <Route path="/calculate" element={<PrivateRoute><div className="py-8"><BillingCalculator /></div></PrivateRoute>} />
-              <Route path="/invoices" element={<PrivateRoute><div className="py-8"><InvoiceManager /></div></PrivateRoute>} />
-              <Route path="/manage" element={<PrivateRoute><div className="py-8"><ManageBoardingHouse /></div></PrivateRoute>} />
+              <Route path="/create-house" element={<PrivateRoute><CreateBoardingHouse /></PrivateRoute>} />
+              <Route path="/calculate" element={<PrivateRoute><BillingCalculator /></PrivateRoute>} />
+              <Route path="/invoices" element={<PrivateRoute><InvoiceManager /></PrivateRoute>} />
+              <Route path="/manage" element={<PrivateRoute><ManageBoardingHouse /></PrivateRoute>} />
             </Routes>
           </div>
           <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} />

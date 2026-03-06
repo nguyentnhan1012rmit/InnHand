@@ -12,7 +12,7 @@ function AdminRoute({ children }) {
         return <Navigate to="/" />;
     }
 
-    return children;
+    return <div className="py-8">{children}</div>;
 }
 
 export default AdminRoute;

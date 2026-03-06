@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 
 function PrivateRoute({ children }) {
     const { currentUser } = useAuth();
-    return currentUser ? children : <Navigate to="/login" />;
+    return currentUser ? <div className="py-8">{children}</div> : <Navigate to="/login" />;
 }
 
 export default PrivateRoute;
