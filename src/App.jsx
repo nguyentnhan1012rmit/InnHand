@@ -1,11 +1,13 @@
 import React from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { AuthProvider } from "./context/AuthContext";
 
 // Components
+// Components
 import Navigation from "./components/layout/Navigation";
+import Sidebar from "./components/layout/Sidebar";
 import PrivateRoute from "./components/routes/PrivateRoute";
 import AdminRoute from "./components/routes/AdminRoute";
 
@@ -21,35 +23,59 @@ import ForgotPassword from "./pages/ForgotPassword";
 import Profile from "./pages/Profile";
 import AdminDashboard from "./pages/AdminDashboard";
 
+function Layout({ children }) {
+  const location = useLocation();
+  const isPublicPage = ["/", "/login", "/register", "/forgot-password"].includes(location.pathname);
+
+  if (isPublicPage) {
+    return (
+      <div className="min-h-screen flex flex-col relative w-full">
+        <Navigation />
+        <div className="flex-grow flex flex-col w-full">
+          {children}
+        </div>
+      </div>
+    );
+  }
+
+  // Dashboard Layout with Sidebar
+  return (
+    <div className="flex h-screen overflow-hidden bg-transparent">
+      <Sidebar />
+      <main className="flex-1 overflow-y-auto relative z-0 p-4 sm:p-6 lg:p-8 pt-20 md:pt-6 w-full">
+        <div className="max-w-[1400px] mx-auto w-full h-full">
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}
+
 function App() {
   return (
-
     <AuthProvider>
       <Router>
-        <div className="min-h-screen bg-gray-50 font-sans text-gray-900 flex flex-col">
-          <Navigation />
-          <div className="flex-grow page-container py-0">
-            <Routes>
-              {/* Public Routes */}
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Layout>
+          <Routes>
+            {/* Public Routes */}
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
 
-              {/* Private Routes */}
-              <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
+            {/* Private Routes */}
+            <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
 
-              {/* ADMIN ROUTE: Được bảo vệ bởi check role */}
-              <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+            {/* ADMIN ROUTE: Được bảo vệ bởi check role */}
+            <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
 
-              <Route path="/create-house" element={<PrivateRoute><CreateBoardingHouse /></PrivateRoute>} />
-              <Route path="/calculate" element={<PrivateRoute><BillingCalculator /></PrivateRoute>} />
-              <Route path="/invoices" element={<PrivateRoute><InvoiceManager /></PrivateRoute>} />
-              <Route path="/manage" element={<PrivateRoute><ManageBoardingHouse /></PrivateRoute>} />
-            </Routes>
-          </div>
-          <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} />
-        </div>
+            <Route path="/create-house" element={<PrivateRoute><CreateBoardingHouse /></PrivateRoute>} />
+            <Route path="/calculate" element={<PrivateRoute><BillingCalculator /></PrivateRoute>} />
+            <Route path="/invoices" element={<PrivateRoute><InvoiceManager /></PrivateRoute>} />
+            <Route path="/manage" element={<PrivateRoute><ManageBoardingHouse /></PrivateRoute>} />
+          </Routes>
+        </Layout>
+        <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} toastClassName="!rounded-2xl shadow-xl shadow-primary/10 border border-white/50 backdrop-blur-md bg-white/90" />
       </Router>
     </AuthProvider>
   );

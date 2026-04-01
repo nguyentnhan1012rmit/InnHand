@@ -54,7 +54,7 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam, houses = [], bil
   return (
     <>
       <button
-        className="w-full bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-4 rounded transition flex items-center justify-center gap-2"
+        className="btn btn-primary whitespace-nowrap"
         onClick={handleExportAll}
       >
         Tải tất cả ảnh (ZIP)

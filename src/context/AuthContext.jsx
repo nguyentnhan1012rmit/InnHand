@@ -38,8 +38,8 @@ export function AuthProvider({ children }) {
     return sendPasswordResetEmail(auth, email);
   }
 
-  function updateUserProfile(user, displayName) {
-    return updateProfile(user, { displayName });
+  function updateUserProfile(user, data) {
+    return updateProfile(user, data);
   }
 
   function updateUserPassword(user, newPassword) {

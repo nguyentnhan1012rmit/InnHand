@@ -20,7 +20,7 @@ function LandingPage() {
           <div className="lg:grid lg:grid-cols-12 lg:gap-8 items-center">
 
             {/* Cột trái: Text & CTA */}
-            <div className="sm:text-center md:max-w-2xl md:mx-auto lg:col-span-6 lg:text-left">
+            <div className="sm:text-center md:max-w-2xl md:mx-auto lg:col-span-6 lg:text-left animate-fade-in-up">
 
               <h1 className="text-4xl tracking-tight font-extrabold text-gray-900 sm:text-5xl md:text-6xl lg:text-5xl xl:text-6xl">
                 <span className="block xl:inline">InnHand</span>{" "}
@@ -66,9 +66,9 @@ function LandingPage() {
             </div>
 
             {/* Cột phải: Visual minh họa + Deco Blobs */}
-            <div className="mt-12 relative sm:max-w-lg sm:mx-auto lg:mt-0 lg:max-w-none lg:mx-0 lg:col-span-6 lg:flex lg:items-center">
+            <div className="mt-12 relative sm:max-w-lg sm:mx-auto lg:mt-0 lg:max-w-none lg:mx-0 lg:col-span-6 lg:flex lg:items-center animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
               <div className="relative mx-auto w-full rounded-lg shadow-lg lg:max-w-md">
-                <div className="relative block w-full bg-white rounded-lg overflow-hidden border border-gray-200 shadow-2xl transform rotate-2 hover:rotate-0 transition duration-500">
+                <div className="relative block w-full bg-white rounded-lg overflow-hidden border border-gray-200 shadow-2xl transform rotate-1 hover:rotate-0 hover:scale-105 transition duration-500">
                   {/* Fake UI Browser Header */}
                   <div className="bg-gray-100 border-b border-gray-200 px-4 py-2 flex gap-2">
                     <div className="w-3 h-3 rounded-full bg-red-400"></div>
@@ -97,8 +97,9 @@ function LandingPage() {
                 </div>
 
                 {/* --- ĐÃ KHÔI PHỤC CÁC HỌA TIẾT TRANG TRÍ (BLOBS) --- */}
-                <div className="absolute -top-10 -right-10 w-40 h-40 bg-primary/30 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob"></div>
-                <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-purple-300 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob animation-delay-2000"></div>
+                <div className="absolute -top-10 -right-10 w-48 h-48 bg-blue-400 rounded-full mix-blend-multiply filter blur-2xl opacity-50 animate-blob"></div>
+                <div className="absolute -bottom-10 -left-10 w-48 h-48 bg-purple-400 rounded-full mix-blend-multiply filter blur-2xl opacity-50 animate-blob" style={{ animationDelay: '2s' }}></div>
+                <div className="absolute top-1/2 left-1/2 w-32 h-32 bg-indigo-300 rounded-full mix-blend-multiply filter blur-2xl opacity-40 animate-blob" style={{ animationDelay: '4s' }}></div>
               </div>
             </div>
           </div>
@@ -114,21 +115,21 @@ function LandingPage() {
               Chỉ mất 3 bước để hoàn thành công việc
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
-            <div className="relative">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
+            <div className="relative group">
               <div className="w-16 h-16 bg-primary/10 text-primary rounded-full flex items-center justify-center text-2xl font-bold mx-auto mb-4 border-4 border-white shadow-sm z-10 relative">1</div>
               <h3 className="text-lg font-bold text-gray-900 mb-2">Thiết lập thông tin</h3>
               <p className="text-gray-500 px-4">Tạo danh sách phòng, cài đặt đơn giá điện, nước, internet và các loại phí dịch vụ khác.</p>
               {/* Connector line for desktop */}
               <div className="hidden md:block absolute top-8 left-1/2 w-full h-0.5 bg-gray-200 -z-0"></div>
             </div>
-            <div className="relative">
+            <div className="relative group">
               <div className="w-16 h-16 bg-primary/10 text-primary rounded-full flex items-center justify-center text-2xl font-bold mx-auto mb-4 border-4 border-white shadow-sm z-10 relative">2</div>
               <h3 className="text-lg font-bold text-gray-900 mb-2">Chốt số hàng tháng</h3>
               <p className="text-gray-500 px-4">Đến ngày chốt sổ, chỉ cần nhập chỉ số điện/nước mới. Hệ thống sẽ tự động tính toán.</p>
               <div className="hidden md:block absolute top-8 left-1/2 w-full h-0.5 bg-gray-200 -z-0"></div>
             </div>
-            <div className="relative">
+            <div className="relative group">
               <div className="w-16 h-16 bg-primary/10 text-primary rounded-full flex items-center justify-center text-2xl font-bold mx-auto mb-4 border-4 border-white shadow-sm z-10 relative">3</div>
               <h3 className="text-lg font-bold text-gray-900 mb-2">Xuất & Gửi hóa đơn</h3>
               <p className="text-gray-500 px-4">Xuất hóa đơn dạng ảnh sắc nét hoặc file Excel. Gửi ngay cho khách thuê qua Zalo.</p>

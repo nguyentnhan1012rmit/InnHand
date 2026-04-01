@@ -89,8 +89,8 @@ function InvoicePreviewModal({ isOpen, onClose, bill, houseDetails, billingInfo 
                 </div>
 
                 {/* Scrollable Content Area */}
-                <div className="flex-1 overflow-auto flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-                    <div ref={previewRef} className="shadow-2xl">
+                <div className="flex-1 overflow-auto flex items-start justify-center p-4 py-8" onClick={(e) => e.target === e.currentTarget && onClose()}>
+                    <div ref={previewRef} className="shadow-2xl mb-8">
                         <InvoiceImagePreview bill={bill} houseName={houseDetails} billingInfo={billingInfo} />
                     </div>
                 </div>

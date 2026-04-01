@@ -119,10 +119,14 @@ function AdminDashboard() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="flex-shrink-0 h-10 w-10">
-                          <div className={`h-10 w-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm
+                          <div className={`h-10 w-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm overflow-hidden
                             ${user.role === 'admin' ? 'bg-gradient-to-br from-purple-500 to-primary' : 'bg-gradient-to-br from-emerald-400 to-teal-500'}
                           `}>
-                            {user.email ? user.email.charAt(0).toUpperCase() : "U"}
+                            {user.photoURL ? (
+                              <img src={user.photoURL} alt="Avatar" className="w-full h-full object-cover" />
+                            ) : (
+                              user.email ? user.email.charAt(0).toUpperCase() : "U"
+                            )}
                           </div>
                         </div>
                         <div className="ml-4">

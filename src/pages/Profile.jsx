@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import { db } from "../firebaseConfig";
+import { db, storage } from "../firebaseConfig";
 import { doc, setDoc, getDoc } from "firebase/firestore";
-// import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { toast } from "react-toastify";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
@@ -10,6 +10,8 @@ import Input from "../components/ui/Input";
 function Profile() {
   const { currentUser, updateUserProfile, updateUserPassword } = useAuth();
   const [displayName, setDisplayName] = useState(currentUser?.displayName || "");
+  const [avatarFile, setAvatarFile] = useState(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState(currentUser?.photoURL || "");
   const [loading, setLoading] = useState(false);
 
   // Bank Info State
@@ -41,18 +43,28 @@ function Profile() {
     fetchUserData();
   }, [currentUser]);
 
-  // Xử lý cập nhật thông tin cá nhân (Tên)
+  // Xử lý cập nhật thông tin cá nhân (Tên + Avatar)
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
     if (!currentUser) return;
 
     try {
       setLoading(true);
-      await updateUserProfile(currentUser, displayName);
-      toast.success("Cập nhật tên hiển thị thành công");
+      let newPhotoUrl = currentUser?.photoURL || "";
+
+      if (avatarFile) {
+        const fileExt = avatarFile.name.split('.').pop() || 'png';
+        const avatarRef = ref(storage, `users/avatars/${currentUser.uid}.${fileExt}`);
+        await uploadBytes(avatarRef, avatarFile);
+        newPhotoUrl = await getDownloadURL(avatarRef);
+      }
+
+      await updateUserProfile(currentUser, { displayName, photoURL: newPhotoUrl });
+      setAvatarFile(null); // Reset file
+      toast.success("Cập nhật thông tin thành công!");
     } catch (error) {
       console.error(error);
-      toast.error("Lỗi cập nhật thông tin");
+      toast.error("Lỗi cập nhật thông tin: " + error.message);
     } finally {
       setLoading(false);
     }
@@ -64,25 +76,21 @@ function Profile() {
       setLoading(true);
       let newQrUrl = qrCodeUrl;
 
-      // 1. Nếu có file mới -> Chuyển sang Base64 và lưu trực tiếp
+      // 1. Nếu có file mới -> Upload lên Storage
       if (qrFile) {
-        // Kiểm tra kích thước file (giới hạn 500KB để tránh quá tải Firestore)
-        if (qrFile.size > 500 * 1024) {
-          toast.warning("Ảnh QR Code quá lớn. Vui lòng chọn ảnh nhỏ hơn 500KB.");
+        if (qrFile.size > 2000 * 1024) {
+          toast.warning("Ảnh QR Code quá lớn. Vui lòng chọn ảnh nhỏ hơn 2MB.");
           setLoading(false);
           return;
         }
 
-        // Convert file to Base64
-        newQrUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.readAsDataURL(qrFile);
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = (error) => reject(error);
-        });
+        const fileExt = qrFile.name.split('.').pop() || 'png';
+        const qrRef = ref(storage, `users/qrCodes/${currentUser.uid}.${fileExt}`);
+        await uploadBytes(qrRef, qrFile);
+        newQrUrl = await getDownloadURL(qrRef);
       }
 
-      // 2. Lưu vào Firestore (Lưu chuỗi Base64 trực tiếp vào field qrCodeUrl)
+      // 2. Lưu link ảnh vào Firestore
       const userRef = doc(db, "users", currentUser.uid);
       await setDoc(userRef, {
         bankName,
@@ -182,10 +190,33 @@ function Profile() {
               <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
               <h5 className="text-lg font-bold text-gray-800">Thông tin chung</h5>
             </div>
+            
             <form onSubmit={handleUpdateProfile} className="space-y-4">
+              <div className="flex justify-center mb-6">
+                 <div className="relative group rounded-full w-24 h-24 bg-slate-200 border-4 border-white shadow-md overflow-hidden flex items-center justify-center">
+                    {avatarPreviewUrl ? (
+                         <img src={avatarPreviewUrl} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                         <div className="w-full h-full bg-gradient-to-tr from-primary to-primary-light text-white flex items-center justify-center text-3xl font-bold">
+                             {displayName ? displayName.charAt(0).toUpperCase() : (currentUser?.email ? currentUser?.email.charAt(0).toUpperCase() : "U")}
+                         </div>
+                    )}
+                    <label className="absolute inset-0 bg-black bg-opacity-50 text-white flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity z-10 w-full h-full hover:bg-opacity-60">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 mb-1"><path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" /><path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" /></svg>
+                        <span className="text-[10px] font-bold">Đổi ảnh</span>
+                        <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                            if (e.target.files[0]) {
+                              setAvatarFile(e.target.files[0]);
+                              setAvatarPreviewUrl(URL.createObjectURL(e.target.files[0]));
+                            }
+                        }} />
+                    </label>
+                 </div>
+              </div>
+
               <Input label="Email" value={currentUser?.email} disabled className="bg-gray-50 text-gray-500 cursor-not-allowed" />
               <Input label="Tên hiển thị" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Nhập tên..." className="max-w-md" />
-              <Button fullWidth disabled={loading}>Lưu Tên</Button>
+              <Button fullWidth disabled={loading}>Lưu Thông Tin</Button>
             </form>
           </div>
 
@@ -253,28 +284,27 @@ function Profile() {
                 </div>
 
                 <p className="text-[11px] text-gray-400 italic text-center mt-2">
-                  *Lưu ý: Ảnh dung lượng dưới 500KB
+                  *Lưu ý: Ảnh dung lượng dưới 2MB
                 </p>
               </div>
             </div>
 
-            <div className="mt-8 pt-6 flex flex-col sm:flex-row gap-3 justify-center">
+            <div className="mt-8 pt-6 flex flex-col sm:flex-row gap-3 justify-center border-t border-gray-100">
               <Button
                 onClick={handleUpdateBillingInfo}
                 disabled={loading}
-                className="w-full sm:w-auto px-6 py-2.5 bg-primary hover:bg-primary-dark text-white shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 rounded-lg font-medium"
               >
                 {loading ? "Đang lưu..." : "Lưu Cấu Hình"}
               </Button>
 
               {(qrCodeUrl) && (
-                <button
+                <Button
                   onClick={handleDeleteBillingInfo}
                   disabled={loading}
-                  className="w-full sm:w-auto px-6 py-2.5 border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 hover:border-red-300 rounded-lg transition-colors font-medium text-sm"
+                  variant="danger"
                 >
                   Xóa thông tin
-                </button>
+                </Button>
               )}
             </div>
           </div>

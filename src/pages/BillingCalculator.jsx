@@ -20,6 +20,7 @@ import * as XLSX from "xlsx";
 import { calculateBillLogic } from "../utils/billingLogic";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
+import { Link } from "react-router-dom";
 
 function BillingCalculator() {
     const { currentUser } = useAuth();
@@ -38,6 +39,8 @@ function BillingCalculator() {
 
     // --- STATE MANUAL (NHẬP TAY) ---
     const [selectedRoom, setSelectedRoom] = useState(null);
+    const [chiSoDienCuMoi, setChiSoDienCuMoi] = useState("");
+    const [chiSoNuocCuMoi, setChiSoNuocCuMoi] = useState("");
     const [chiSoDienMoi, setChiSoDienMoi] = useState("");
     const [chiSoNuocMoi, setChiSoNuocMoi] = useState("");
     const [tongTien, setTongTien] = useState(null);
@@ -96,6 +99,8 @@ function BillingCalculator() {
 
     // --- 3. RESET FORM NHẬP TAY ---
     const resetManualForm = () => {
+        setChiSoDienCuMoi("");
+        setChiSoNuocCuMoi("");
         setChiSoDienMoi("");
         setChiSoNuocMoi("");
         setTongTien(null);
@@ -121,8 +126,23 @@ function BillingCalculator() {
             toast.warning("Vui lòng nhập lý do điều chỉnh");
             return;
         }
+
+        const isDienCuChanged = parseFloat(chiSoDienCuMoi) !== parseFloat(selectedRoom.chiSoDienCu);
+        const isNuocCuChanged = parseFloat(chiSoNuocCuMoi) !== parseFloat(selectedRoom.chiSoNuocCu);
+
+        if (isDienCuChanged || isNuocCuChanged) {
+            const confirmMsg = `Chỉ số cũ đã bị thay đổi!\nĐiện: ${selectedRoom.chiSoDienCu} -> ${chiSoDienCuMoi}\nNước: ${selectedRoom.chiSoNuocCu} -> ${chiSoNuocCuMoi}\nBạn có chắc chắn muốn dùng chỉ số thay đổi này để tính tiền không?`;
+            if (!window.confirm(confirmMsg)) return;
+        }
+
+        const tempRoom = {
+            ...selectedRoom,
+            chiSoDienCu: chiSoDienCuMoi !== "" ? parseFloat(chiSoDienCuMoi) : parseFloat(selectedRoom.chiSoDienCu),
+            chiSoNuocCu: chiSoNuocCuMoi !== "" ? parseFloat(chiSoNuocCuMoi) : parseFloat(selectedRoom.chiSoNuocCu)
+        };
+
         const result = calculateBillLogic(
-            selectedRoom, houseData, chiSoDienMoi, chiSoNuocMoi,
+            tempRoom, houseData, chiSoDienMoi, chiSoNuocMoi,
             hasAdjustment ? adjustmentAmount : 0, hasAdjustment ? adjustmentNote : ""
         );
         if (!result.isValid) {
@@ -233,6 +253,9 @@ function BillingCalculator() {
                         };
                     }
 
+                    const dienCuExcel = row["Điện Cũ"] !== undefined && row["Điện Cũ"] !== "" ? parseFloat(row["Điện Cũ"]) : parseFloat(room.chiSoDienCu);
+                    const nuocCuExcel = row["Nước Cũ"] !== undefined && row["Nước Cũ"] !== "" ? parseFloat(row["Nước Cũ"]) : parseFloat(room.chiSoNuocCu);
+
                     const dienMoi = row["Điện Mới"];
                     const nuocMoi = row["Nước Mới"];
                     const adjAmount = row["Điều chỉnh (Thêm/Bớt)"];
@@ -246,13 +269,22 @@ function BillingCalculator() {
                         };
                     }
 
+                    const tempRoom = {
+                        ...room,
+                        chiSoDienCu: dienCuExcel,
+                        chiSoNuocCu: nuocCuExcel
+                    };
+                    const isDienCuDeviated = dienCuExcel !== parseFloat(room.chiSoDienCu);
+                    const isNuocCuDeviated = nuocCuExcel !== parseFloat(room.chiSoNuocCu);
+                    const hasDeviation = isDienCuDeviated || isNuocCuDeviated;
+
                     // TH3: Tính toán -> Valid (Xanh) hoặc Error (Đỏ)
-                    const result = calculateBillLogic(room, houseData, dienMoi, nuocMoi, adjAmount, adjNote);
+                    const result = calculateBillLogic(tempRoom, houseData, dienMoi, nuocMoi, adjAmount, adjNote);
 
                     if (result.isValid) {
-                        return { status: "valid", ...result };
+                        return { status: "valid", hasDeviation, ...result, data: { ...result.data, originalChiSoDienCu: room.chiSoDienCu, originalChiSoNuocCu: room.chiSoNuocCu } };
                     } else {
-                        return { status: "error", ...result };
+                        return { status: "error", hasDeviation, ...result, data: { ...result.data, originalChiSoDienCu: room.chiSoDienCu, originalChiSoNuocCu: room.chiSoNuocCu } };
                     }
                 });
 
@@ -282,7 +314,12 @@ function BillingCalculator() {
             toast.warning("Không có dữ liệu hợp lệ để lưu."); return;
         }
 
-        if (!window.confirm(`Xác nhận lưu ${validItems.length} hóa đơn hợp lệ?`)) return;
+        const deviatedItems = validItems.filter(i => i.hasDeviation);
+        if (deviatedItems.length > 0) {
+            if (!window.confirm(`Phát hiện ${deviatedItems.length} phòng có chỉ số cũ (Điện/Nước) bị thay đổi so với hệ thống.\nBạn có chắc chắn muốn dùng các chỉ số này và lưu hóa đơn không?`)) return;
+        } else {
+            if (!window.confirm(`Xác nhận lưu ${validItems.length} hóa đơn hợp lệ?`)) return;
+        }
 
         setIsProcessing(true);
         const batch = writeBatch(db);
@@ -345,13 +382,6 @@ function BillingCalculator() {
                     </svg>
                     Tính tiền phòng
                 </h2>
-
-                {selectedHouseId && (
-                    <div className="flex bg-gray-100 p-1 rounded-lg mt-4 md:mt-0 md:absolute md:right-0">
-                        <Button onClick={() => setMode("manual")} variant={mode === 'manual' ? 'primary' : 'ghost'} className="text-sm">Nhập tay</Button>
-                        <Button onClick={() => setMode("excel")} variant={mode === 'excel' ? 'success' : 'ghost'} className="text-sm">Nhập Excel</Button>
-                    </div>
-                )}
             </div>
 
             {/* FILTER CHUNG */}
@@ -376,12 +406,42 @@ function BillingCalculator() {
                 <div className="text-center text-gray-500 py-10 bg-gray-50 rounded-lg border border-dashed">Vui lòng chọn nhà trọ để bắt đầu tính tiền</div>
             ) : (
                 <>
+                    {/* ================= LỰA CHỌN PHƯƠNG THỨC NHẬP ================= */}
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
+                        <div className="flex bg-gray-100 p-1.5 rounded-xl w-fit">
+                            <button onClick={() => setMode("manual")} className={`flex items-center gap-2 text-sm px-4 sm:px-6 py-2.5 rounded-lg font-bold transition-all ${mode === 'manual' ? 'shadow-sm bg-white text-primary' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200'}`}>
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                                </svg>
+                                Nhập tay
+                            </button>
+                            <button onClick={() => setMode("excel")} className={`flex items-center gap-2 text-sm px-4 sm:px-6 py-2.5 rounded-lg font-bold transition-all ${mode === 'excel' ? 'shadow-sm bg-emerald-600 text-white' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200'}`}>
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                                </svg>
+                                Nhập Excel
+                            </button>
+                        </div>
+                        <Link to="/invoices" className="text-primary hover:text-primary-dark hover:underline font-medium text-sm flex items-center gap-1 bg-primary/5 px-4 py-2 rounded-lg transition-colors hover:bg-primary/10">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                            </svg>
+                            Quản lý & Xem lịch sử
+                        </Link>
+                    </div>
+
                     {/* ================= MODE MANUAL ================= */}
                     {mode === 'manual' && (
                         <div className="animate-fade-in">
                             <div className="form-group mb-6">
                                 <label className="form-label">Chọn phòng cần tính</label>
-                                <select className="form-input max-w-md" value={selectedRoom?.id || ""} onChange={(e) => { const room = rooms.find((r) => r.id === e.target.value); resetManualForm(); setSelectedRoom(room); }}>
+                                <select className="form-input max-w-md" value={selectedRoom?.id || ""} onChange={(e) => {
+                                    const room = rooms.find((r) => r.id === e.target.value);
+                                    resetManualForm();
+                                    setSelectedRoom(room);
+                                    setChiSoDienCuMoi(room?.chiSoDienCu ?? "");
+                                    setChiSoNuocCuMoi(room?.chiSoNuocCu ?? "");
+                                }}>
                                     <option value="">-- Chọn phòng --</option>
                                     {rooms.map((room) => (<option key={room.id} value={room.id}>Phòng {room.soPhong} (Cũ: {room.chiSoDienCu} - {room.chiSoNuocCu})</option>))}
                                 </select>
@@ -389,10 +449,17 @@ function BillingCalculator() {
 
                             {selectedRoom && (
                                 <div className="bg-white rounded-lg">
-                                    <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 mb-6 grid grid-cols-3 gap-4 text-center">
-                                        <div><span className="block text-xs text-primary font-bold uppercase mb-1">Giá thuê</span><span className="font-bold text-gray-800">{formatCurrency(selectedRoom.giaPhong)}</span></div>
-                                        <div><span className="block text-xs text-primary font-bold uppercase mb-1">Điện cũ</span><span className="font-bold text-gray-800">{selectedRoom.chiSoDienCu}</span></div>
-                                        <div><span className="block text-xs text-primary font-bold uppercase mb-1">Nước cũ</span><span className="font-bold text-gray-800">{selectedRoom.chiSoNuocCu}</span></div>
+                                    <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 mb-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-center items-center">
+                                        <div>
+                                            <span className="block text-xs text-primary font-bold uppercase mb-1">Giá thuê</span>
+                                            <span className="font-bold text-gray-800">{formatCurrency(selectedRoom.giaPhong)}</span>
+                                        </div>
+                                        <div className="text-left w-full flex flex-col items-center">
+                                            <Input label="Điện cũ (Sửa)" type="number" value={chiSoDienCuMoi} onChange={(e) => setChiSoDienCuMoi(e.target.value)} placeholder="Nhập số..." className="w-full max-w-[150px]" />
+                                        </div>
+                                        <div className="text-left w-full flex flex-col items-center">
+                                            <Input label="Nước cũ (Sửa)" type="number" value={chiSoNuocCuMoi} onChange={(e) => setChiSoNuocCuMoi(e.target.value)} placeholder="Nhập số..." className="w-full max-w-[150px]" />
+                                        </div>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
                                         <Input label="Điện mới" type="number" value={chiSoDienMoi} onChange={(e) => setChiSoDienMoi(e.target.value)} placeholder="Nhập số mới..." className="max-w-xs" />
@@ -410,7 +477,9 @@ function BillingCalculator() {
                                             </div>
                                         )}
                                     </div>
-                                    <Button onClick={tinhTienThuCong} fullWidth>Tính tiền ngay</Button>
+                                    <div className="flex justify-center mt-6">
+                                        <Button onClick={tinhTienThuCong} className="w-full max-w-sm">Tính tiền ngay</Button>
+                                    </div>
                                 </div>
                             )}
 
@@ -430,9 +499,11 @@ function BillingCalculator() {
                                             )}
                                             <div className="flex justify-between text-xl font-bold text-primary-dark border-t pt-3 mt-3"><span>TỔNG CỘNG</span><span>{formatCurrency(tongTien.tongTien)} đ</span></div>
                                         </div>
-                                        <Button onClick={luuHoaDonThuCong} variant="success" fullWidth className="mt-6" disabled={isProcessing}>
-                                            {isProcessing ? "Đang xử lý..." : "Lưu & Cập nhật"}
-                                        </Button>
+                                        <div className="flex justify-center mt-6">
+                                            <Button onClick={luuHoaDonThuCong} variant="success" className="w-full max-w-sm" disabled={isProcessing}>
+                                                {isProcessing ? "Đang xử lý..." : "Lưu & Cập nhật"}
+                                            </Button>
+                                        </div>
                                     </div>
                                 </div>
                             )}
@@ -454,8 +525,8 @@ function BillingCalculator() {
                             </div>
 
                             <div
-                                className={`border-2 border-dashed rounded-xl p-8 transition-all duration-200 flex flex-col items-center justify-center text-center cursor-pointer relative min-h-[160px]
-                            ${isDragging ? "border-primary bg-primary/5 scale-[1.01]" : "border-gray-300 bg-white hover:bg-gray-50"}
+                                className={`border-2 border-dashed rounded-2xl p-10 transition-all duration-300 flex flex-col items-center justify-center text-center cursor-pointer relative min-h-[200px] shadow-sm hover:shadow-md
+                            ${isDragging ? "border-emerald-500 bg-emerald-50 scale-[1.02] ring-4 ring-emerald-500/20" : "border-gray-300 bg-white hover:border-emerald-400 hover:bg-emerald-50/30"}
                         `}
                                 onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
                             >
@@ -523,7 +594,16 @@ function BillingCalculator() {
                                                                 <td className="px-6 py-4">
                                                                     <div className="flex flex-col gap-1">
                                                                         <div className="flex items-center gap-2 text-xs text-gray-500">
-                                                                            <span>Điện:</span> <span className="font-medium text-gray-700">{item.data.chiSoDienCu} → <b className="text-primary">{item.data.chiSoDienMoi}</b></span>
+                                                                            <span>Điện:</span>
+                                                                            <span className="font-medium text-gray-700">
+                                                                                <span className={item.data.originalChiSoDienCu !== undefined && item.data.chiSoDienCu !== parseFloat(item.data.originalChiSoDienCu) ? "text-orange-500 font-bold" : ""}>{item.data.chiSoDienCu}</span>
+                                                                                → <b className="text-primary">{item.data.chiSoDienMoi}</b>
+                                                                            </span>
+                                                                            {item.data.originalChiSoDienCu !== undefined && item.data.chiSoDienCu !== parseFloat(item.data.originalChiSoDienCu) && (
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-orange-500" title={`Chỉ số hệ thống gốc: ${item.data.originalChiSoDienCu}`}>
+                                                                                    <path fillRule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+                                                                                </svg>
+                                                                            )}
                                                                         </div>
                                                                         <span className="text-xs text-gray-400">Tiêu thụ: {item.data.chiSoDienMoi - item.data.chiSoDienCu} kWh</span>
                                                                     </div>
@@ -531,7 +611,16 @@ function BillingCalculator() {
                                                                 <td className="px-6 py-4">
                                                                     <div className="flex flex-col gap-1">
                                                                         <div className="flex items-center gap-2 text-xs text-gray-500">
-                                                                            <span>Nước:</span> <span className="font-medium text-gray-700">{item.data.chiSoNuocCu} → <b className="text-primary">{item.data.chiSoNuocMoi}</b></span>
+                                                                            <span>Nước:</span>
+                                                                            <span className="font-medium text-gray-700">
+                                                                                <span className={item.data.originalChiSoNuocCu !== undefined && item.data.chiSoNuocCu !== parseFloat(item.data.originalChiSoNuocCu) ? "text-orange-500 font-bold" : ""}>{item.data.chiSoNuocCu}</span>
+                                                                                → <b className="text-primary">{item.data.chiSoNuocMoi}</b>
+                                                                            </span>
+                                                                            {item.data.originalChiSoNuocCu !== undefined && item.data.chiSoNuocCu !== parseFloat(item.data.originalChiSoNuocCu) && (
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-orange-500" title={`Chỉ số hệ thống gốc: ${item.data.originalChiSoNuocCu}`}>
+                                                                                    <path fillRule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+                                                                                </svg>
+                                                                            )}
                                                                         </div>
                                                                         <span className="text-xs text-gray-400">Tiêu thụ: {item.data.chiSoNuocMoi - item.data.chiSoNuocCu} m³</span>
                                                                     </div>

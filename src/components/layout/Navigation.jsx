@@ -23,7 +23,7 @@ function Navigation() {
     }
 
     return (
-        <nav className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
+        <nav className="bg-white/80 backdrop-blur-lg shadow-sm border-b border-gray-200 sticky top-0 z-50">
             <div className="w-full max-w-[90%] mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between h-16">
                     <div className="flex items-center">
@@ -57,8 +57,12 @@ function Navigation() {
                                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                                     className="flex items-center gap-2 focus:outline-none hover:bg-gray-50 px-3 py-2 rounded-lg transition"
                                 >
-                                    <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold border border-indigo-200">
-                                        {currentUser.displayName ? currentUser.displayName.charAt(0).toUpperCase() : (currentUser.email ? currentUser.email.charAt(0).toUpperCase() : "U")}
+                                    <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold border border-indigo-200 overflow-hidden shadow-sm">
+                                        {currentUser.photoURL ? (
+                                            <img src={currentUser.photoURL} alt="Avatar" className="w-full h-full object-cover" />
+                                        ) : (
+                                            currentUser.displayName ? currentUser.displayName.charAt(0).toUpperCase() : (currentUser.email ? currentUser.email.charAt(0).toUpperCase() : "U")
+                                        )}
                                     </div>
                                     <span className="text-sm font-medium text-gray-700 hidden sm:block max-w-[150px] truncate">
                                         {currentUser.displayName || currentUser.email}

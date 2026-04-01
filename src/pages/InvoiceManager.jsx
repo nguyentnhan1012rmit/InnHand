@@ -11,6 +11,7 @@ import { useAuth } from "../context/AuthContext";
 import ExportInvoiceAsImage from "../components/ExportInvoiceAsImage";
 import ExportAllInvoicesAsZip from "../components/ExportAllInvoicesAsZip";
 import InvoicePreviewModal from "../components/InvoicePreviewModal";
+import Button from "../components/ui/Button";
 
 function InvoiceManager() {
   const { currentUser } = useAuth();
@@ -24,7 +25,7 @@ function InvoiceManager() {
   const [selectedYear, setSelectedYear] = useState(filterDate.getFullYear());
   const [loading, setLoading] = useState(false);
 
-  const [sortConfig, setSortConfig] = useState({ key: 'time', direction: 'desc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'house', direction: 'asc' });
 
   // State thông tin thanh toán (Bank + QR)
   const [billingInfo, setBillingInfo] = useState({
@@ -154,12 +155,10 @@ function InvoiceManager() {
             aValue = (houses.find(h => h.id === a.houseId)?.tenNhaTro || "").toLowerCase();
             bValue = (houses.find(h => h.id === b.houseId)?.tenNhaTro || "").toLowerCase();
             break;
-          case 'room': {
-            const getNum = (str) => parseInt(String(str).replace(/\D/g, '')) || 0;
-            aValue = getNum(a.soPhong);
-            bValue = getNum(b.soPhong);
-            break;
-          }
+          case 'room':
+            return sortConfig.direction === 'asc' 
+                ? String(a.soPhong).localeCompare(String(b.soPhong), undefined, { numeric: true, sensitivity: 'base' })
+                : String(b.soPhong).localeCompare(String(a.soPhong), undefined, { numeric: true, sensitivity: 'base' });
           case 'adjustmentAmount':
             aValue = a.adjustmentAmount || 0;
             bValue = b.adjustmentAmount || 0;
@@ -168,8 +167,13 @@ function InvoiceManager() {
             aValue = a[sortConfig.key] || 0;
             bValue = b[sortConfig.key] || 0;
         }
-        if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
-        if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+
+        if (sortConfig.key !== 'room') {
+            if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+            if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+            // Fallback: nếu bằng nhau (vd trùng Nhà Trọ) thì luôn ưu tiên sắp xếp số phòng tăng dần
+            return String(a.soPhong).localeCompare(String(b.soPhong), undefined, { numeric: true, sensitivity: 'base' });
+        }
         return 0;
       });
     }
@@ -280,13 +284,14 @@ function InvoiceManager() {
         </div>
 
         <div className="flex gap-2 pb-0.5 w-full sm:w-auto">
-          <button
-            className="btn btn-success whitespace-nowrap"
+          <Button
+            variant="success"
             onClick={exportToExcel}
             disabled={sortedBills.length === 0}
+            className="whitespace-nowrap"
           >
             Xuất Excel
-          </button>
+          </Button>
           <ExportAllInvoicesAsZip
             bills={sortedBills}
             houseName={getHouseName(selectedHouseId) || "All"}
