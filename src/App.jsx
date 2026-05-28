@@ -21,6 +21,7 @@ import Register from "./pages/Register";
 import ForgotPassword from "./pages/ForgotPassword";
 import Profile from "./pages/Profile";
 import AdminDashboard from "./pages/AdminDashboard";
+import Dashboard from "./pages/Dashboard";
 import { Navigate } from "react-router-dom";
 
 function Layout({ children }) {
@@ -64,6 +65,7 @@ function App() {
             <Route path="/forgot-password" element={<ForgotPassword />} />
 
             {/* Private Routes */}
+            <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
             <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
 
             {/* ADMIN ROUTE: Được bảo vệ bởi check role */}

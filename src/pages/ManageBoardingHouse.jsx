@@ -13,6 +13,8 @@ import { createChunkedBatch } from '../utils/chunkedBatch';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { unformatCurrency } from '../utils/formatters';
+import ConfirmModal from '../components/ui/ConfirmModal';
+import { useConfirm } from '../hooks/useConfirm';
 
 // Subcomponents
 import HouseSettingsForm from '../components/manage/HouseSettingsForm';
@@ -27,7 +29,7 @@ function ManageBoardingHouse() {
 
   const [rooms, setRooms] = useState([]);
   const [selectedRoomId, setSelectedRoomId] = useState('');
-  const [roomForm, setRoomForm] = useState({ giaPhong: '', chiSoDienCu: '', chiSoNuocCu: '', khongInternet: false, soPhong: '' });
+  const [roomForm, setRoomForm] = useState({ giaPhong: '', chiSoDienCu: '', chiSoNuocCu: '', khongInternet: false, soPhong: '', tenKhach: '', soDienThoai: '', ngayVaoO: '' });
 
   // State thêm phòng
   const [isAddingRoom, setIsAddingRoom] = useState(false);
@@ -35,6 +37,7 @@ function ManageBoardingHouse() {
 
   const [loadingHouse, setLoadingHouse] = useState(false);
   const [loadingRoom, setLoadingRoom] = useState(false);
+  const { confirmState, showConfirm, hideConfirm } = useConfirm();
 
   // --- LẤY DATA NHÀ ---
   const fetchHouses = async () => {
@@ -92,104 +95,139 @@ function ManageBoardingHouse() {
         giaPhong: room.giaPhong || '',
         chiSoDienCu: room.chiSoDienCu || '',
         chiSoNuocCu: room.chiSoNuocCu || '',
-        khongInternet: room.khongInternet || false
+        khongInternet: room.khongInternet || false,
+        tenKhach: room.tenKhach || '',
+        soDienThoai: room.soDienThoai || '',
+        ngayVaoO: room.ngayVaoO || ''
       });
     }
   };
 
   // --- ACTIONS NHÀ ---
   const handleUpdateHouse = async () => {
-    if (!window.confirm("Cập nhật thông tin nhà trọ?")) return;
-    try {
-      setLoadingHouse(true);
-      await updateDoc(doc(db, 'boarding_houses', selectedHouseId), {
-        ...houseForm,
-        phiRac: parseInt(houseForm.phiRac),
-        phiInternet: parseInt(houseForm.phiInternet),
-        giaDien: parseInt(houseForm.giaDien),
-        giaNuoc: parseInt(houseForm.giaNuoc)
-      });
-      toast.success('Đã cập nhật nhà trọ!');
-    } catch (err) {
-      toast.error('Lỗi khi lưu.');
-      console.error(err);
-    } finally {
-      setLoadingHouse(false);
-    }
+    showConfirm({
+      title: "Cập nhật nhà trọ",
+      message: "Cập nhật thông tin nhà trọ?",
+      confirmText: "Cập nhật",
+      variant: "primary",
+      onConfirm: async () => {
+        hideConfirm();
+        try {
+          setLoadingHouse(true);
+          await updateDoc(doc(db, 'boarding_houses', selectedHouseId), {
+            tenNhaTro: houseForm.tenNhaTro,
+            phiRac: unformatCurrency(houseForm.phiRac),
+            phiInternet: unformatCurrency(houseForm.phiInternet),
+            giaDien: unformatCurrency(houseForm.giaDien),
+            giaNuoc: unformatCurrency(houseForm.giaNuoc),
+            ngayTinhTien: houseForm.ngayTinhTien
+          });
+          toast.success('Đã lưu cấu hình!');
+          fetchHouses();
+        } catch (error) {
+          toast.error('Lỗi khi lưu.');
+          console.error(error);
+        } finally {
+          setLoadingHouse(false);
+        }
+      }
+    });
   };
 
   const handleDeleteHouse = async () => {
-    if (!window.confirm("CẢNH BÁO: Xóa nhà trọ sẽ xóa vĩnh viễn tất cả phòng và hóa đơn!\nBạn chắc chắn chứ?")) return;
-    try {
-      setLoadingHouse(true);
-      // Use chunked batch to avoid Firestore 500-operation limit
-      const batch = createChunkedBatch();
+    showConfirm({
+      title: "Xóa nhà trọ",
+      message: "CẢNH BÁO: Xóa nhà trọ sẽ xóa vĩnh viễn tất cả phòng và hóa đơn!\nBạn chắc chắn chứ?",
+      confirmText: "Xóa vĩnh viễn",
+      variant: "danger",
+      onConfirm: async () => {
+        hideConfirm();
+        try {
+          setLoadingHouse(true);
+          const batch = createChunkedBatch();
 
-      const qRooms = query(collection(db, 'rooms'), where('houseId', '==', selectedHouseId));
-      const roomSnapshot = await getDocs(qRooms);
-      roomSnapshot.forEach(d => batch.delete(d.ref));
+          const qRooms = query(collection(db, 'rooms'), where('houseId', '==', selectedHouseId));
+          const roomSnapshot = await getDocs(qRooms);
+          roomSnapshot.forEach(d => batch.delete(d.ref));
 
-      const qBills = query(collection(db, 'bills'), where('houseId', '==', selectedHouseId));
-      const billSnapshot = await getDocs(qBills);
-      billSnapshot.forEach(d => batch.delete(d.ref));
+          const qBills = query(collection(db, 'bills'), where('houseId', '==', selectedHouseId));
+          const billSnapshot = await getDocs(qBills);
+          billSnapshot.forEach(d => batch.delete(d.ref));
 
-      batch.delete(doc(db, 'boarding_houses', selectedHouseId));
+          batch.delete(doc(db, 'boarding_houses', selectedHouseId));
 
-      await batch.commit();
-      setHouses(houses.filter(h => h.id !== selectedHouseId));
-      setSelectedHouseId('');
-      setRooms([]);
-      toast.success('Đã xóa nhà trọ thành công!');
-    } catch (err) {
-      toast.error('Lỗi khi xóa.');
-      console.error(err);
-    } finally {
-      setLoadingHouse(false);
-    }
+          await batch.commit();
+          setHouses(houses.filter(h => h.id !== selectedHouseId));
+          setSelectedHouseId('');
+          setRooms([]);
+          toast.success('Đã xóa nhà trọ thành công!');
+        } catch (err) {
+          toast.error('Lỗi khi xóa.');
+          console.error(err);
+        } finally {
+          setLoadingHouse(false);
+        }
+      }
+    });
   };
 
   // --- ACTIONS PHÒNG ---
   const handleUpdateRoom = async () => {
-    if (!window.confirm("Cập nhật thông tin phòng này?")) return;
-    try {
-      setLoadingRoom(true);
-      await updateDoc(doc(db, 'rooms', selectedRoomId), {
-        ...roomForm,
-        giaPhong: parseInt(roomForm.giaPhong),
-        chiSoDienCu: parseFloat(roomForm.chiSoDienCu),
-        chiSoNuocCu: parseFloat(roomForm.chiSoNuocCu)
-      });
-      toast.success('Đã cập nhật phòng!');
-      fetchRooms(selectedHouseId); // Refresh để list cập nhật nếu cần
-    } catch (error) {
-      toast.error('Lỗi khi lưu phòng.');
-      console.error(error);
-    } finally {
-      setLoadingRoom(false);
-    }
+    showConfirm({
+      title: "Cập nhật phòng",
+      message: "Cập nhật thông tin phòng này?",
+      confirmText: "Cập nhật",
+      variant: "primary",
+      onConfirm: async () => {
+        hideConfirm();
+        try {
+          setLoadingRoom(true);
+          await updateDoc(doc(db, 'rooms', selectedRoomId), {
+            ...roomForm,
+            giaPhong: parseInt(roomForm.giaPhong),
+            chiSoDienCu: parseFloat(roomForm.chiSoDienCu),
+            chiSoNuocCu: parseFloat(roomForm.chiSoNuocCu)
+          });
+          toast.success('Đã cập nhật phòng!');
+          fetchRooms(selectedHouseId);
+        } catch (error) {
+          toast.error('Lỗi khi lưu phòng.');
+          console.error(error);
+        } finally {
+          setLoadingRoom(false);
+        }
+      }
+    });
   };
 
   const handleDeleteSingleRoom = async () => {
-    if (!window.confirm("CẢNH BÁO: Xóa phòng sẽ xóa luôn lịch sử hóa đơn của nó.\nTiếp tục?")) return;
-    try {
-      setLoadingRoom(true);
-      // Use chunked batch to avoid Firestore 500-operation limit
-      const batch = createChunkedBatch();
-      const qBills = query(collection(db, 'bills'), where('roomId', '==', selectedRoomId));
-      const billSnapshot = await getDocs(qBills);
-      billSnapshot.forEach(d => batch.delete(d.ref));
-      batch.delete(doc(db, 'rooms', selectedRoomId));
-      await batch.commit();
+    showConfirm({
+      title: "Xóa phòng",
+      message: "CẢNH BÁO: Xóa phòng sẽ xóa luôn lịch sử hóa đơn của nó.\nTiếp tục?",
+      confirmText: "Xóa phòng",
+      variant: "danger",
+      onConfirm: async () => {
+        hideConfirm();
+        try {
+          setLoadingRoom(true);
+          const batch = createChunkedBatch();
+          const qBills = query(collection(db, 'bills'), where('roomId', '==', selectedRoomId));
+          const billSnapshot = await getDocs(qBills);
+          billSnapshot.forEach(d => batch.delete(d.ref));
+          batch.delete(doc(db, 'rooms', selectedRoomId));
+          await batch.commit();
 
-      toast.success("Đã xóa phòng!");
-      setSelectedRoomId('');
-      fetchRooms(selectedHouseId);
-    } catch (error) {
-      console.error(error);
-      toast.error("Lỗi khi xóa phòng.");
-    } finally {
-      setLoadingRoom(false);
-    }
+          toast.success("Đã xóa phòng!");
+          setSelectedRoomId('');
+          fetchRooms(selectedHouseId);
+        } catch (error) {
+          console.error(error);
+          toast.error("Lỗi khi xóa phòng.");
+        } finally {
+          setLoadingRoom(false);
+        }
+      }
+    });
   };
 
   const handleAddRoom = async () => {
@@ -229,69 +267,74 @@ function ManageBoardingHouse() {
   };
 
   return (
-    <div className="section-card">
-      <div className="flex justify-center items-center mb-6">
-        <h2 className="page-title border-none mb-0">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-primary inline-block mr-2">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
-          </svg>
-          Quản lý & Cấu hình
-        </h2>
-      </div>
+    <>
+      <div className="section-card">
+        <div className="flex justify-center items-center mb-6">
+          <h2 className="page-title border-none mb-0">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-primary inline-block mr-2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+            </svg>
+            Quản lý & Cấu hình
+          </h2>
+        </div>
 
-      <div className="mb-8">
-        <label className="form-label text-base mb-2">Chọn nhà trọ cần quản lý</label>
-        <select
-          className="form-input text-lg py-3 shadow-sm border-gray-300"
-          onChange={e => setSelectedHouseId(e.target.value)}
-          value={selectedHouseId}
-        >
-          <option value="">-- Chọn nhà trọ --</option>
-          {houses.map(h => <option key={h.id} value={h.id}>{h.tenNhaTro}</option>)}
-        </select>
-        {houses.length === 0 && (
-          <p className="text-sm text-gray-500 mt-2">
-            Bạn chưa có nhà trọ nào. Hãy vào menu <b>Tạo mới</b> để thêm.
-          </p>
+        <div className="mb-8">
+          <label className="form-label text-base mb-2">Chọn nhà trọ cần quản lý</label>
+          <select
+            className="form-input text-lg py-3 shadow-sm border-gray-300"
+            onChange={e => setSelectedHouseId(e.target.value)}
+            value={selectedHouseId}
+          >
+            <option value="">-- Chọn nhà trọ --</option>
+            {houses.map(h => <option key={h.id} value={h.id}>{h.tenNhaTro}</option>)}
+          </select>
+          {houses.length === 0 && (
+            <p className="text-sm text-gray-500 mt-2">
+              Bạn chưa có nhà trọ nào. Hãy vào menu <b>Tạo mới</b> để thêm.
+            </p>
+          )}
+        </div>
+
+        {selectedHouseId && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <HouseSettingsForm
+              houseForm={houseForm}
+              setHouseForm={setHouseForm}
+              handleUpdateHouse={handleUpdateHouse}
+              handleDeleteHouse={handleDeleteHouse}
+              loadingHouse={loadingHouse}
+            />
+
+            <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm h-fit">
+              <RoomList
+                rooms={rooms}
+                selectedRoomId={selectedRoomId}
+                handleSelectRoom={handleSelectRoom}
+                isAddingRoom={isAddingRoom}
+                setIsAddingRoom={setIsAddingRoom}
+                newRoomForm={newRoomForm}
+                setNewRoomForm={setNewRoomForm}
+                handleAddRoom={handleAddRoom}
+                loadingRoom={loadingRoom}
+              />
+
+              {selectedRoomId && (
+                <RoomForm
+                  roomForm={roomForm}
+                  setRoomForm={setRoomForm}
+                  handleUpdateRoom={handleUpdateRoom}
+                  handleDeleteSingleRoom={handleDeleteSingleRoom}
+                  loadingRoom={loadingRoom}
+                />
+              )}
+            </div>
+          </div>
         )}
       </div>
 
-      {selectedHouseId && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <HouseSettingsForm
-            houseForm={houseForm}
-            setHouseForm={setHouseForm}
-            handleUpdateHouse={handleUpdateHouse}
-            handleDeleteHouse={handleDeleteHouse}
-            loadingHouse={loadingHouse}
-          />
-
-          <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm h-fit">
-            <RoomList
-              rooms={rooms}
-              selectedRoomId={selectedRoomId}
-              handleSelectRoom={handleSelectRoom}
-              isAddingRoom={isAddingRoom}
-              setIsAddingRoom={setIsAddingRoom}
-              newRoomForm={newRoomForm}
-              setNewRoomForm={setNewRoomForm}
-              handleAddRoom={handleAddRoom}
-              loadingRoom={loadingRoom}
-            />
-
-            {selectedRoomId && (
-              <RoomForm
-                roomForm={roomForm}
-                setRoomForm={setRoomForm}
-                handleUpdateRoom={handleUpdateRoom}
-                handleDeleteSingleRoom={handleDeleteSingleRoom}
-                loadingRoom={loadingRoom}
-              />
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+      {/* Confirm Modal */}
+      <ConfirmModal {...confirmState} onCancel={hideConfirm} />
+    </>
   );
 }
 

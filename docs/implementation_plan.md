@@ -106,16 +106,16 @@ The [firestore.rules](file:///c:/Users/nguye/Downloads/InnHand/firestore.rules) 
 
 ---
 
-## 🟠 P2 — Architecture & Features (TODO)
+## 🟠 P2 — Architecture & Features
 
 | # | Issue | Status |
 |---|-------|--------|
-| 16 | Refactor BillingCalculator (677 lines) | ❌ TODO |
-| 17 | Create `useHouses()` custom hook | ❌ TODO |
-| 18 | Build tenant management UI | ❌ TODO |
-| 19 | Add dashboard/overview page | ❌ TODO |
-| 20 | Replace `window.confirm()` with custom modal | ❌ TODO |
-| 21 | Add invoice delete functionality | ❌ TODO |
+| 16 | Refactor BillingCalculator (677 lines) | ❌ TODO (deferred — high-risk refactoring) |
+| 17 | Create `useHouses()` custom hook | ✅ Done — [useHouses.js](file:///c:/Users/nguye/Downloads/InnHand/src/hooks/useHouses.js) |
+| 18 | Build tenant management UI | ✅ Done — Added to [RoomForm.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/components/manage/RoomForm.jsx) |
+| 19 | Add dashboard/overview page | ✅ Done — [Dashboard.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/pages/Dashboard.jsx) at `/dashboard` |
+| 20 | Replace `window.confirm()` with custom modal | ✅ Done — [ConfirmModal.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/components/ui/ConfirmModal.jsx) + [useConfirm.js](file:///c:/Users/nguye/Downloads/InnHand/src/hooks/useConfirm.js) |
+| 21 | Add invoice delete functionality | ✅ Done — Delete button + confirm modal in InvoiceManager |
 
 ---
 
@@ -161,12 +161,12 @@ The [firestore.rules](file:///c:/Users/nguye/Downloads/InnHand/firestore.rules) 
 | 🟡 P1 | 13 | Add 404 catch-all route | 15 min | UX | ✅ Done |
 | 🟡 P1 | 14 | Add bill payment status (Paid/Unpaid) | 2-3 hr | Feature | ❌ TODO |
 | 🟡 P1 | 15 | Fix batch 500-doc limit | 1 hr | Reliability | ✅ Done (P0 #5) |
-| 🟠 P2 | 16 | Refactor BillingCalculator (677 lines) | 2-3 hr | Maintainability | ❌ TODO |
-| 🟠 P2 | 17 | Create `useHouses()` custom hook | 1 hr | DRY code | ❌ TODO |
-| 🟠 P2 | 18 | Build tenant management UI | 4-6 hr | Feature | ❌ TODO |
-| 🟠 P2 | 19 | Add dashboard/overview page | 3-4 hr | UX | ❌ TODO |
-| 🟠 P2 | 20 | Replace `window.confirm()` with custom modal | 2 hr | UX | ❌ TODO |
-| 🟠 P2 | 21 | Add invoice delete functionality | 1 hr | Feature | ❌ TODO |
+| 🟠 P2 | 16 | Refactor BillingCalculator (677 lines) | 2-3 hr | Maintainability | ❌ TODO (deferred) |
+| 🟠 P2 | 17 | Create `useHouses()` custom hook | 1 hr | DRY code | ✅ Done |
+| 🟠 P2 | 18 | Build tenant management UI | 4-6 hr | Feature | ✅ Done |
+| 🟠 P2 | 19 | Add dashboard/overview page | 3-4 hr | UX | ✅ Done |
+| 🟠 P2 | 20 | Replace `window.confirm()` with custom modal | 2 hr | UX | ✅ Done |
+| 🟠 P2 | 21 | Add invoice delete functionality | 1 hr | Feature | ✅ Done |
 | 🟢 P3 | 22 | Fix mobile nav on public pages | 1 hr | UX | ❌ TODO |
 | 🟢 P3 | 23 | Add Error Boundary | 30 min | Reliability | ❌ TODO |
 | 🟢 P3 | 24 | Update footer year to dynamic | 5 min | Polish | ❌ TODO |
