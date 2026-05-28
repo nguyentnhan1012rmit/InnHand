@@ -110,7 +110,7 @@ The [firestore.rules](file:///c:/Users/nguye/Downloads/InnHand/firestore.rules) 
 
 | # | Issue | Status |
 |---|-------|--------|
-| 16 | Refactor BillingCalculator (677 lines) | ❌ TODO (deferred — high-risk refactoring) |
+| 16 | Refactor BillingCalculator (677 lines) | ✅ Done — 681 → ~340 lines, extracted ManualBillingForm + BillPreviewCard + ExcelBillingSection |
 | 17 | Create `useHouses()` custom hook | ✅ Done — [useHouses.js](file:///c:/Users/nguye/Downloads/InnHand/src/hooks/useHouses.js) |
 | 18 | Build tenant management UI | ✅ Done — Added to [RoomForm.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/components/manage/RoomForm.jsx) |
 | 19 | Add dashboard/overview page | ✅ Done — [Dashboard.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/pages/Dashboard.jsx) at `/dashboard` |
@@ -161,7 +161,7 @@ The [firestore.rules](file:///c:/Users/nguye/Downloads/InnHand/firestore.rules) 
 | 🟡 P1 | 13 | Add 404 catch-all route | 15 min | UX | ✅ Done |
 | 🟡 P1 | 14 | Add bill payment status (Paid/Unpaid) | 2-3 hr | Feature | ❌ TODO |
 | 🟡 P1 | 15 | Fix batch 500-doc limit | 1 hr | Reliability | ✅ Done (P0 #5) |
-| 🟠 P2 | 16 | Refactor BillingCalculator (677 lines) | 2-3 hr | Maintainability | ❌ TODO (deferred) |
+| 🟠 P2 | 16 | Refactor BillingCalculator (677 lines) | 2-3 hr | Maintainability | ✅ Done |
 | 🟠 P2 | 17 | Create `useHouses()` custom hook | 1 hr | DRY code | ✅ Done |
 | 🟠 P2 | 18 | Build tenant management UI | 4-6 hr | Feature | ✅ Done |
 | 🟠 P2 | 19 | Add dashboard/overview page | 3-4 hr | UX | ✅ Done |
