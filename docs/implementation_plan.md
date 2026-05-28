@@ -89,20 +89,20 @@ The [firestore.rules](file:///c:/Users/nguye/Downloads/InnHand/firestore.rules) 
 
 ---
 
-## 🟡 P1 — Important Fixes (TODO)
+## 🟡 P1 — Important Fixes
 
 | # | Issue | Status |
 |---|-------|--------|
-| 6 | Inconsistent `Date` vs `Timestamp` | ❌ TODO |
-| 7 | InvoiceManager bills without `ownerId` filter | ❌ TODO |
-| 8 | Room 13 → 12A naming logic | ❌ TODO |
-| 9 | `CurrencyInput` not used in CreateBoardingHouse | ❌ TODO |
-| 10 | Missing `ownerId` on bills | ❌ TODO |
-| 11 | Duplicate comment in App.jsx | ❌ TODO |
-| 12 | Memory leak `URL.createObjectURL` | ❌ TODO |
-| 13 | No 404 catch-all route | ❌ TODO |
-| 14 | Add bill payment status (Paid/Unpaid) | ❌ TODO |
-| 15 | Fix batch 500-doc limit | ❌ TODO |
+| 6 | Standardize `Date` vs `Timestamp` | ✅ Done — `new Date()` → `Timestamp.now()` in BillingCalculator |
+| 7 | InvoiceManager bills server-side filter | ✅ Done — uses `where("houseId", "in", ...)` with 30-ID chunking |
+| 8 | Room 13 naming logic | ✅ Done — skips 13, renumbers subsequent rooms properly |
+| 9 | Use `CurrencyInput` in CreateBoardingHouse | ✅ Done — 4 raw inputs replaced with `<CurrencyInput>` |
+| 10 | Add `ownerId` to bills | ✅ Done — added to both manual + bulk save payloads |
+| 11 | Duplicate comment in App.jsx | ✅ Done |
+| 12 | Memory leak `URL.createObjectURL` | ✅ Done — revokes previous URL before creating new |
+| 13 | 404 catch-all route | ✅ Done — `<Route path="*">` redirects to home |
+| 14 | Add bill payment status (Paid/Unpaid) | ❌ TODO (deferred by user) |
+| 15 | Fix batch 500-doc limit | ✅ Already done in P0 #5 |
 
 ---
 
@@ -151,16 +151,16 @@ The [firestore.rules](file:///c:/Users/nguye/Downloads/InnHand/firestore.rules) 
 | 🔴 P0 | 3 | Fix `Object.assign(user, data)` mutation bug | 15 min | Critical | ✅ Done |
 | 🔴 P0 | 4 | Admin dashboard unprotected | — | Critical | ✅ Covered by #2 |
 | 🔴 P0 | 5 | `writeBatch` 500-doc limit | 1 hr | Critical | ✅ Done |
-| 🟡 P1 | 6 | Standardize `Date` vs `Timestamp` usage | 30 min | Data integrity | ❌ TODO |
-| 🟡 P1 | 7 | InvoiceManager bills without `ownerId` filter | 1 hr | Security + Cost | ❌ TODO |
-| 🟡 P1 | 8 | Room 13 → 12A naming logic | 30 min | Logic | ❌ TODO |
-| 🟡 P1 | 9 | Use `CurrencyInput` consistently | 30 min | Consistency | ❌ TODO |
-| 🟡 P1 | 10 | Add `ownerId` to bills | 1 hr | Security | ❌ TODO |
-| 🟡 P1 | 11 | Duplicate comment in App.jsx | 5 min | Cleanup | ❌ TODO |
-| 🟡 P1 | 12 | Memory leak `URL.createObjectURL` | 15 min | Performance | ❌ TODO |
-| 🟡 P1 | 13 | Add 404 catch-all route | 15 min | UX | ❌ TODO |
+| 🟡 P1 | 6 | Standardize `Date` vs `Timestamp` usage | 30 min | Data integrity | ✅ Done |
+| 🟡 P1 | 7 | InvoiceManager bills server-side filter | 1 hr | Security + Cost | ✅ Done |
+| 🟡 P1 | 8 | Room 13 naming logic | 30 min | Logic | ✅ Done |
+| 🟡 P1 | 9 | Use `CurrencyInput` consistently | 30 min | Consistency | ✅ Done |
+| 🟡 P1 | 10 | Add `ownerId` to bills | 1 hr | Security | ✅ Done |
+| 🟡 P1 | 11 | Duplicate comment in App.jsx | 5 min | Cleanup | ✅ Done |
+| 🟡 P1 | 12 | Memory leak `URL.createObjectURL` | 15 min | Performance | ✅ Done |
+| 🟡 P1 | 13 | Add 404 catch-all route | 15 min | UX | ✅ Done |
 | 🟡 P1 | 14 | Add bill payment status (Paid/Unpaid) | 2-3 hr | Feature | ❌ TODO |
-| 🟡 P1 | 15 | Fix batch 500-doc limit | 1 hr | Reliability | ❌ TODO |
+| 🟡 P1 | 15 | Fix batch 500-doc limit | 1 hr | Reliability | ✅ Done (P0 #5) |
 | 🟠 P2 | 16 | Refactor BillingCalculator (677 lines) | 2-3 hr | Maintainability | ❌ TODO |
 | 🟠 P2 | 17 | Create `useHouses()` custom hook | 1 hr | DRY code | ❌ TODO |
 | 🟠 P2 | 18 | Build tenant management UI | 4-6 hr | Feature | ❌ TODO |

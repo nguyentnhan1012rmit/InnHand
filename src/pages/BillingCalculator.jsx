@@ -166,7 +166,8 @@ function BillingCalculator() {
                 ...tongTien,
                 thang,
                 nam,
-                createdAt: new Date()
+                ownerId: currentUser.uid,
+                createdAt: Timestamp.now()
             };
 
             if (!snapshotCheck.empty) {
@@ -178,7 +179,8 @@ function BillingCalculator() {
                     ...tongTien,
                     thang,
                     nam,
-                    updatedAt: new Date()
+                    ownerId: currentUser.uid,
+                    updatedAt: Timestamp.now()
                 });
             } else {
                 await addDoc(collection(db, "bills"), billPayload);
@@ -342,6 +344,7 @@ function BillingCalculator() {
                     ...data,
                     thang,
                     nam,
+                    ownerId: currentUser.uid,
                     updatedAt: Timestamp.now()
                 };
                 if (!existingBillId) {

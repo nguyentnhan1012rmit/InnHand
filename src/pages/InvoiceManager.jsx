@@ -81,20 +81,25 @@ function InvoiceManager() {
     const fetchBillsByMonth = async () => {
       setLoading(true);
       try {
-        const q = query(
-          collection(db, "bills"),
-          where("thang", "==", parseInt(selectedMonth)),
-          where("nam", "==", parseInt(selectedYear))
-        );
-
-        const snapshot = await getDocs(q);
         const userHouseIds = houses.map(h => h.id);
+        
+        // Firestore `in` operator supports max 30 items per query
+        // Chunk house IDs into groups of 30 for large portfolios
+        let allBills = [];
+        for (let i = 0; i < userHouseIds.length; i += 30) {
+          const chunk = userHouseIds.slice(i, i + 30);
+          const q = query(
+            collection(db, "bills"),
+            where("houseId", "in", chunk),
+            where("thang", "==", parseInt(selectedMonth)),
+            where("nam", "==", parseInt(selectedYear))
+          );
+          const snapshot = await getDocs(q);
+          const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+          allBills = allBills.concat(data);
+        }
 
-        const data = snapshot.docs
-          .map((doc) => ({ id: doc.id, ...doc.data() }))
-          .filter(bill => userHouseIds.includes(bill.houseId));
-
-        setBills(data);
+        setBills(allBills);
       } catch (error) {
         console.error("Lỗi tải hóa đơn:", error);
       } finally {

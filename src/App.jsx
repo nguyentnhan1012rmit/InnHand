@@ -5,7 +5,6 @@ import "react-toastify/dist/ReactToastify.css";
 import { AuthProvider } from "./context/AuthContext";
 
 // Components
-// Components
 import Navigation from "./components/layout/Navigation";
 import Sidebar from "./components/layout/Sidebar";
 import PrivateRoute from "./components/routes/PrivateRoute";
@@ -22,6 +21,7 @@ import Register from "./pages/Register";
 import ForgotPassword from "./pages/ForgotPassword";
 import Profile from "./pages/Profile";
 import AdminDashboard from "./pages/AdminDashboard";
+import { Navigate } from "react-router-dom";
 
 function Layout({ children }) {
   const location = useLocation();
@@ -73,6 +73,9 @@ function App() {
             <Route path="/calculate" element={<PrivateRoute><BillingCalculator /></PrivateRoute>} />
             <Route path="/invoices" element={<PrivateRoute><InvoiceManager /></PrivateRoute>} />
             <Route path="/manage" element={<PrivateRoute><ManageBoardingHouse /></PrivateRoute>} />
+
+            {/* 404 Catch-all Route */}
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Layout>
         <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} toastClassName="!rounded-2xl shadow-xl shadow-primary/10 border border-white/50 backdrop-blur-md bg-white/90" />

@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { db } from "../firebaseConfig";
 import { collection, addDoc } from "firebase/firestore";
 import { toast } from "react-toastify";
-import { formatCurrency, unformatCurrency } from "../utils/formatters";
+import { unformatCurrency } from "../utils/formatters";
+import CurrencyInput from "../components/ui/CurrencyInput";
 import { useAuth } from "../context/AuthContext"; // <--- Import Auth
 
 function CreateBoardingHouse() {
@@ -31,17 +32,20 @@ function CreateBoardingHouse() {
 
     setSoPhong(count);
 
-    // Tự động sinh danh sách phòng
+    // Tự động sinh danh sách phòng (bỏ qua số 13, đánh lại số)
     const danhSachPhong = [];
-    for (let i = 1; i <= count; i++) {
-      const tenPhong = i === 13 ? "12A" : i > 13 ? i : i;
+    let roomNumber = 1;
+    for (let i = 0; i < count; i++) {
+      // Skip room number 13
+      if (roomNumber === 13) roomNumber++;
       danhSachPhong.push({
-        soPhong: tenPhong,
+        soPhong: roomNumber,
         gia: "",
         khongInternet: false,
         chiSoDien: "",
         chiSoNuoc: ""
       });
+      roomNumber++;
     }
     setPhongData(danhSachPhong);
   };
@@ -207,22 +211,18 @@ function CreateBoardingHouse() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
           <div className="form-group">
             <label className="form-label">Tiền rác (VNĐ/tháng)</label>
-            <input
-              type="text"
-              value={formatCurrency(phiRac)}
-              onChange={(e) => setPhiRac(unformatCurrency(e.target.value))}
-              className="form-input"
+            <CurrencyInput
+              value={phiRac}
+              onChange={(e) => setPhiRac(e.target.value)}
               placeholder="0"
             />
           </div>
 
           <div className="form-group">
             <label className="form-label">Tiền Internet (VNĐ/tháng)</label>
-            <input
-              type="text"
-              value={formatCurrency(phiInternet)}
-              onChange={(e) => setPhiInternet(unformatCurrency(e.target.value))}
-              className="form-input"
+            <CurrencyInput
+              value={phiInternet}
+              onChange={(e) => setPhiInternet(e.target.value)}
               placeholder="0"
             />
           </div>
@@ -231,24 +231,18 @@ function CreateBoardingHouse() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
           <div className="form-group">
             <label className="form-label">Đơn giá điện (VNĐ/kWh) <span className="text-red-500">*</span></label>
-            <input
-              type="text"
-              value={formatCurrency(giaDien)}
-              onChange={(e) => setGiaDien(unformatCurrency(e.target.value))}
-              required
-              className="form-input max-w-xs"
+            <CurrencyInput
+              value={giaDien}
+              onChange={(e) => setGiaDien(e.target.value)}
               placeholder="VD: 3,500"
             />
           </div>
 
           <div className="form-group">
             <label className="form-label">Đơn giá nước (VNĐ/m³) <span className="text-red-500">*</span></label>
-            <input
-              type="text"
-              value={formatCurrency(giaNuoc)}
-              onChange={(e) => setGiaNuoc(unformatCurrency(e.target.value))}
-              required
-              className="form-input max-w-xs"
+            <CurrencyInput
+              value={giaNuoc}
+              onChange={(e) => setGiaNuoc(e.target.value)}
               placeholder="VD: 20,000"
             />
           </div>

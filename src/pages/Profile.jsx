@@ -207,6 +207,10 @@ function Profile() {
                         <input type="file" accept="image/*" className="hidden" onChange={(e) => {
                             if (e.target.files[0]) {
                               setAvatarFile(e.target.files[0]);
+                              // Revoke previous object URL to prevent memory leak
+                              if (avatarPreviewUrl && avatarPreviewUrl.startsWith('blob:')) {
+                                URL.revokeObjectURL(avatarPreviewUrl);
+                              }
                               setAvatarPreviewUrl(URL.createObjectURL(e.target.files[0]));
                             }
                         }} />
