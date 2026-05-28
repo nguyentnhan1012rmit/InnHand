@@ -5,11 +5,11 @@ import {
   getDocs,
   doc,
   updateDoc,
-  writeBatch,
   query,
   where,
   addDoc
 } from 'firebase/firestore';
+import { createChunkedBatch } from '../utils/chunkedBatch';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { unformatCurrency } from '../utils/formatters';
@@ -122,15 +122,16 @@ function ManageBoardingHouse() {
     if (!window.confirm("CẢNH BÁO: Xóa nhà trọ sẽ xóa vĩnh viễn tất cả phòng và hóa đơn!\nBạn chắc chắn chứ?")) return;
     try {
       setLoadingHouse(true);
-      const batch = writeBatch(db);
+      // Use chunked batch to avoid Firestore 500-operation limit
+      const batch = createChunkedBatch();
 
       const qRooms = query(collection(db, 'rooms'), where('houseId', '==', selectedHouseId));
       const roomSnapshot = await getDocs(qRooms);
-      roomSnapshot.forEach(doc => batch.delete(doc.ref));
+      roomSnapshot.forEach(d => batch.delete(d.ref));
 
       const qBills = query(collection(db, 'bills'), where('houseId', '==', selectedHouseId));
       const billSnapshot = await getDocs(qBills);
-      billSnapshot.forEach(doc => batch.delete(doc.ref));
+      billSnapshot.forEach(d => batch.delete(d.ref));
 
       batch.delete(doc(db, 'boarding_houses', selectedHouseId));
 
@@ -172,10 +173,11 @@ function ManageBoardingHouse() {
     if (!window.confirm("CẢNH BÁO: Xóa phòng sẽ xóa luôn lịch sử hóa đơn của nó.\nTiếp tục?")) return;
     try {
       setLoadingRoom(true);
-      const batch = writeBatch(db);
+      // Use chunked batch to avoid Firestore 500-operation limit
+      const batch = createChunkedBatch();
       const qBills = query(collection(db, 'bills'), where('roomId', '==', selectedRoomId));
       const billSnapshot = await getDocs(qBills);
-      billSnapshot.forEach(doc => batch.delete(doc.ref));
+      billSnapshot.forEach(d => batch.delete(d.ref));
       batch.delete(doc(db, 'rooms', selectedRoomId));
       await batch.commit();
 

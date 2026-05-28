@@ -1,0 +1,102 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ============================================
+    // HELPER FUNCTIONS
+    // ============================================
+    
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Check if the authenticated user owns this document
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Check if the user has admin role (verified server-side via Firestore)
+    function isAdmin() {
+      return isAuthenticated() 
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
+    }
+
+    // ============================================
+    // USER PROFILES
+    // ============================================
+    match /users/{userId} {
+      // Users can read/write their own profile
+      allow read, write: if isOwner(userId);
+      
+      // Admins can read all users and update roles
+      allow read: if isAdmin();
+      allow update: if isAdmin();
+      
+      // Only admins can delete user documents
+      allow delete: if isAdmin();
+      
+      // Anyone authenticated can create their own user doc (during signup)
+      allow create: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // ============================================
+    // BOARDING HOUSES
+    // ============================================
+    match /boarding_houses/{houseId} {
+      // Only the owner can read their boarding houses
+      allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      
+      // Only authenticated users can create (must set themselves as owner)
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
+      
+      // Only the owner can update or delete
+      allow update, delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ============================================
+    // ROOMS
+    // ============================================
+    match /rooms/{roomId} {
+      // Allow read/write if user owns the parent boarding house
+      allow read: if isAuthenticated() 
+        && exists(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId))
+        && get(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId)).data.ownerId == request.auth.uid;
+      
+      allow create: if isAuthenticated()
+        && exists(/databases/$(database)/documents/boarding_houses/$(request.resource.data.houseId))
+        && get(/databases/$(database)/documents/boarding_houses/$(request.resource.data.houseId)).data.ownerId == request.auth.uid;
+      
+      allow update, delete: if isAuthenticated()
+        && exists(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId))
+        && get(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId)).data.ownerId == request.auth.uid;
+    }
+
+    // ============================================
+    // BILLS / INVOICES
+    // ============================================
+    match /bills/{billId} {
+      // Allow read/write if user owns the parent boarding house
+      allow read: if isAuthenticated()
+        && exists(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId))
+        && get(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId)).data.ownerId == request.auth.uid;
+      
+      allow create: if isAuthenticated()
+        && exists(/databases/$(database)/documents/boarding_houses/$(request.resource.data.houseId))
+        && get(/databases/$(database)/documents/boarding_houses/$(request.resource.data.houseId)).data.ownerId == request.auth.uid;
+      
+      allow update, delete: if isAuthenticated()
+        && exists(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId))
+        && get(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId)).data.ownerId == request.auth.uid;
+    }
+
+    // ============================================
+    // DENY ALL OTHER ACCESS BY DEFAULT
+    // ============================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

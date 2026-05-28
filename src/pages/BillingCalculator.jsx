@@ -8,9 +8,9 @@ import {
     addDoc,
     doc,
     updateDoc,
-    writeBatch,
     Timestamp
 } from "firebase/firestore";
+import { createChunkedBatch } from "../utils/chunkedBatch";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { toast } from "react-toastify";
@@ -322,7 +322,6 @@ function BillingCalculator() {
         }
 
         setIsProcessing(true);
-        const batch = writeBatch(db);
 
         try {
             const qExisting = query(
@@ -333,10 +332,12 @@ function BillingCalculator() {
             const existingMap = {};
             existingDocs.forEach(d => { existingMap[d.data().roomId] = d.id; });
 
+            // Use chunked batch to avoid Firestore 500-operation limit
+            const batch = createChunkedBatch();
+
             validItems.forEach(({ data }) => {
                 const existingBillId = existingMap[data.roomId];
                 const billRef = existingBillId ? doc(db, "bills", existingBillId) : doc(collection(db, "bills"));
-                // Fix: Không được pass undefined vào Firestore.
                 const payload = {
                     ...data,
                     thang,

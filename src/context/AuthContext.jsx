@@ -59,8 +59,9 @@ export function AuthProvider({ children }) {
           if (userDocSnap.exists()) {
             const data = userDocSnap.data();
             role = data.role || "user";
-            // Merge additional info like bank, qrCodeUrl if present
-            Object.assign(user, data);
+            // Extract only safe custom fields from Firestore (never overwrite Firebase Auth internals)
+            var { uid: _uid, email: _email, role: _role, ...safeUserData } = data;
+            Object.assign(user, safeUserData);
           } else {
             // Auto-create standard user document for new signups
             await setDoc(userDocRef, {
