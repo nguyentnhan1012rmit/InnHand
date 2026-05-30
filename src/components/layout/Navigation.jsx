@@ -6,6 +6,7 @@ function Navigation() {
     const location = useLocation();
     const { currentUser, logout } = useAuth();
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const dropdownRef = useRef(null);
 
     useEffect(() => {
@@ -18,9 +19,21 @@ function Navigation() {
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
+    // Close mobile menu on route change
+    useEffect(() => {
+        setIsMobileMenuOpen(false);
+    }, [location.pathname]);
+
     if (location.pathname === "/login" || location.pathname === "/register" || location.pathname === "/forgot-password") {
         return null;
     }
+
+    const navLinks = [
+        { to: "/create-house", label: "Tạo mới" },
+        { to: "/calculate", label: "Tính tiền" },
+        { to: "/invoices", label: "Hóa đơn" },
+        { to: "/manage", label: "Quản lý" },
+    ];
 
     return (
         <nav className="bg-white/80 backdrop-blur-lg shadow-sm border-b border-gray-200 sticky top-0 z-50">
@@ -35,19 +48,13 @@ function Navigation() {
                         </NavLink>
                     </div>
 
+                    {/* Desktop Nav Links */}
                     <div className="hidden md:flex items-center space-x-1">
-                        <NavLink to="/create-house" className={({ isActive }) => `nav-link ${isActive ? "nav-link-active" : "nav-link-inactive"}`}>
-                            Tạo mới
-                        </NavLink>
-                        <NavLink to="/calculate" className={({ isActive }) => `nav-link ${isActive ? "nav-link-active" : "nav-link-inactive"}`}>
-                            Tính tiền
-                        </NavLink>
-                        <NavLink to="/invoices" className={({ isActive }) => `nav-link ${isActive ? "nav-link-active" : "nav-link-inactive"}`}>
-                            Hóa đơn
-                        </NavLink>
-                        <NavLink to="/manage" className={({ isActive }) => `nav-link ${isActive ? "nav-link-active" : "nav-link-inactive"}`}>
-                            Quản lý
-                        </NavLink>
+                        {navLinks.map((link) => (
+                            <NavLink key={link.to} to={link.to} className={({ isActive }) => `nav-link ${isActive ? "nav-link-active" : "nav-link-inactive"}`}>
+                                {link.label}
+                            </NavLink>
+                        ))}
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -125,13 +132,54 @@ function Navigation() {
                             </div>
                         ) : (
                             <div className="flex items-center gap-2">
-                                <NavLink to="/login" className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-indigo-600 transition">Đăng nhập</NavLink>
+                                <NavLink to="/login" className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-indigo-600 transition hidden sm:block">Đăng nhập</NavLink>
                                 <NavLink to="/register" className="btn btn-primary">Đăng ký</NavLink>
                             </div>
                         )}
+
+                        {/* Mobile Hamburger Button */}
+                        <button
+                            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                            className="md:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition-colors"
+                            aria-label="Menu"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+                                {isMobileMenuOpen ? (
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                                ) : (
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                                )}
+                            </svg>
+                        </button>
                     </div>
                 </div>
             </div>
+
+            {/* Mobile Menu Dropdown */}
+            {isMobileMenuOpen && (
+                <div className="md:hidden border-t border-gray-100 bg-white/95 backdrop-blur-lg animate-fade-in">
+                    <div className="px-4 py-3 space-y-1">
+                        {navLinks.map((link) => (
+                            <NavLink
+                                key={link.to}
+                                to={link.to}
+                                className={({ isActive }) =>
+                                    `block px-4 py-3 rounded-xl text-sm font-medium transition-colors ${isActive
+                                        ? "bg-primary/10 text-primary font-bold"
+                                        : "text-gray-700 hover:bg-gray-50"}`
+                                }
+                            >
+                                {link.label}
+                            </NavLink>
+                        ))}
+                        {!currentUser && (
+                            <NavLink to="/login" className="block px-4 py-3 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 sm:hidden">
+                                Đăng nhập
+                            </NavLink>
+                        )}
+                    </div>
+                </div>
+            )}
         </nav>
     );
 }

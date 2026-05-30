@@ -1,4 +1,5 @@
 import React from "react";
+import ErrorBoundary from "./components/ui/ErrorBoundary";
 import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -54,6 +55,7 @@ function Layout({ children }) {
 
 function App() {
   return (
+    <ErrorBoundary>
     <AuthProvider>
       <Router>
         <Layout>
@@ -83,6 +85,7 @@ function App() {
         <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} toastClassName="!rounded-2xl shadow-xl shadow-primary/10 border border-white/50 backdrop-blur-md bg-white/90" />
       </Router>
     </AuthProvider>
+    </ErrorBoundary>
   );
 }
 

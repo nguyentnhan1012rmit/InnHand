@@ -13,6 +13,7 @@ import ExportInvoiceAsImage from "../components/ExportInvoiceAsImage";
 import ExportAllInvoicesAsZip from "../components/ExportAllInvoicesAsZip";
 import InvoicePreviewModal from "../components/InvoicePreviewModal";
 import ConfirmModal from "../components/ui/ConfirmModal";
+import Skeleton from "../components/ui/Skeleton";
 import { useConfirm } from "../hooks/useConfirm";
 import Button from "../components/ui/Button";
 import { toast } from "react-toastify";
@@ -337,9 +338,8 @@ function InvoiceManager() {
       </div>
 
       {loading ? (
-        <div className="text-center py-12">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
-          <p className="mt-2 text-gray-500">Đang tải dữ liệu...</p>
+        <div className="py-4">
+          <Skeleton.Table rows={6} cols={6} />
         </div>
       ) : sortedBills.length > 0 ? (
         <div className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden animate-fade-in-up">

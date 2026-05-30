@@ -310,7 +310,7 @@ function LandingPage() {
 
         {/* Bottom Footer */}
         <div className="w-full max-w-[98%] mx-auto px-4 py-6 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center text-sm text-primary-300">
-          <p>© 2024 NTN. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} NTN. All rights reserved.</p>
         </div>
       </footer>
     </div>

@@ -119,26 +119,26 @@ The [firestore.rules](file:///c:/Users/nguye/Downloads/InnHand/firestore.rules) 
 
 ---
 
-## 🟢 P3 — Polish & UX (TODO)
+## P3 -- Polish & UX
 
 | # | Issue | Status |
 |---|-------|--------|
-| 22 | Fix mobile nav on public pages | ❌ TODO |
-| 23 | Add Error Boundary | ❌ TODO |
-| 24 | Update footer year to dynamic | ❌ TODO |
-| 25 | Add SEO meta tags | ❌ TODO |
-| 26 | Navigation profile link in sidebar | ❌ TODO |
+| 22 | Fix mobile nav on public pages | Done -- Added hamburger menu + mobile dropdown in [Navigation.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/components/layout/Navigation.jsx) |
+| 23 | Add Error Boundary | Done -- [ErrorBoundary.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/components/ui/ErrorBoundary.jsx) wrapping App |
+| 24 | Update footer year to dynamic | Done -- `new Date().getFullYear()` in [LandingPage.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/pages/LandingPage.jsx) |
+| 25 | Add SEO meta tags | Done -- description, keywords, OG tags, theme-color in [index.html](file:///c:/Users/nguye/Downloads/InnHand/index.html) |
+| 26 | Navigation profile link in sidebar | Done -- Already had "Cai dat" link in sidebar footer |
 
 ---
 
-## 🔵 P4 — Future Features (TODO)
+## P4 -- Future Features
 
 | # | Issue | Status |
 |---|-------|--------|
-| 27 | Notification/reminder system | ❌ TODO |
-| 28 | Data backup/export all | ❌ TODO |
-| 29 | Skeleton loading states | ❌ TODO |
-| 30 | Multi-language support | ❌ TODO |
+| 27 | Notification/reminder system | TODO |
+| 28 | Data backup/export all | TODO |
+| 29 | Skeleton loading states | Done -- [Skeleton.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/components/ui/Skeleton.jsx) with Card, Table, StatCards, Form, Page variants. Integrated into Dashboard + InvoiceManager |
+| 30 | Multi-language support | TODO |
 
 ---
 
@@ -167,12 +167,12 @@ The [firestore.rules](file:///c:/Users/nguye/Downloads/InnHand/firestore.rules) 
 | 🟠 P2 | 19 | Add dashboard/overview page | 3-4 hr | UX | ✅ Done |
 | 🟠 P2 | 20 | Replace `window.confirm()` with custom modal | 2 hr | UX | ✅ Done |
 | 🟠 P2 | 21 | Add invoice delete functionality | 1 hr | Feature | ✅ Done |
-| 🟢 P3 | 22 | Fix mobile nav on public pages | 1 hr | UX | ❌ TODO |
-| 🟢 P3 | 23 | Add Error Boundary | 30 min | Reliability | ❌ TODO |
-| 🟢 P3 | 24 | Update footer year to dynamic | 5 min | Polish | ❌ TODO |
-| 🟢 P3 | 25 | Add SEO meta tags | 15 min | SEO | ❌ TODO |
-| 🟢 P3 | 26 | Navigation profile link in sidebar | 15 min | UX | ❌ TODO |
-| 🔵 P4 | 27 | Notification/reminder system | 6-8 hr | Feature | ❌ TODO |
-| 🔵 P4 | 28 | Data backup/export all | 3-4 hr | Feature | ❌ TODO |
-| 🔵 P4 | 29 | Skeleton loading states | 2 hr | UX | ❌ TODO |
-| 🔵 P4 | 30 | Multi-language support | 8+ hr | Feature | ❌ TODO |
+| P3 | 22 | Fix mobile nav on public pages | 1 hr | UX | Done |
+| P3 | 23 | Add Error Boundary | 30 min | Reliability | Done |
+| P3 | 24 | Update footer year to dynamic | 5 min | Polish | Done |
+| P3 | 25 | Add SEO meta tags | 15 min | SEO | Done |
+| P3 | 26 | Navigation profile link in sidebar | 15 min | UX | Done |
+| P4 | 27 | Notification/reminder system | 6-8 hr | Feature | TODO |
+| P4 | 28 | Data backup/export all | 3-4 hr | Feature | TODO |
+| P4 | 29 | Skeleton loading states | 2 hr | UX | Done |
+| P4 | 30 | Multi-language support | 8+ hr | Feature | TODO |
