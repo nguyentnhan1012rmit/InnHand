@@ -1,9 +1,45 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import { db, storage } from "../firebaseConfig";
+import { db } from "../firebaseConfig";
 import { doc, setDoc, getDoc } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { toast } from "react-toastify";
+
+// Hàm nén ảnh và chuyển sang Base64 để lưu thẳng vào Firestore (lách luật không cần Firebase Storage)
+const compressImageToBase64 = (file, maxWidth = 800, maxHeight = 800, quality = 0.7) => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target.result;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+
+        if (width > height) {
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+        } else {
+          if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = error => reject(error);
+    };
+    reader.onerror = error => reject(error);
+  });
+};
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 
@@ -53,10 +89,8 @@ function Profile() {
       let newPhotoUrl = currentUser?.photoURL || "";
 
       if (avatarFile) {
-        const fileExt = avatarFile.name.split('.').pop() || 'png';
-        const avatarRef = ref(storage, `users/avatars/${currentUser.uid}.${fileExt}`);
-        await uploadBytes(avatarRef, avatarFile);
-        newPhotoUrl = await getDownloadURL(avatarRef);
+        // Nén ảnh avatar (nhỏ hơn, chất lượng vừa phải) để đỡ tốn dung lượng db
+        newPhotoUrl = await compressImageToBase64(avatarFile, 400, 400, 0.7);
       }
 
       await updateUserProfile(currentUser, { displayName, photoURL: newPhotoUrl });
@@ -76,18 +110,15 @@ function Profile() {
       setLoading(true);
       let newQrUrl = qrCodeUrl;
 
-      // 1. Nếu có file mới -> Upload lên Storage
+      // 1. Nếu có file mới -> Nén và chuyển sang Base64
       if (qrFile) {
-        if (qrFile.size > 2000 * 1024) {
-          toast.warning("Ảnh QR Code quá lớn. Vui lòng chọn ảnh nhỏ hơn 2MB.");
+        if (qrFile.size > 5000 * 1024) { // Tăng lên 5MB vì đằng nào cũng bị nén
+          toast.warning("Ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn 5MB.");
           setLoading(false);
           return;
         }
-
-        const fileExt = qrFile.name.split('.').pop() || 'png';
-        const qrRef = ref(storage, `users/qrCodes/${currentUser.uid}.${fileExt}`);
-        await uploadBytes(qrRef, qrFile);
-        newQrUrl = await getDownloadURL(qrRef);
+        // Nén ảnh QR (kích thước lớn hơn chút để đảm bảo độ nét khi quét)
+        newQrUrl = await compressImageToBase64(qrFile, 800, 800, 0.8);
       }
 
       // 2. Lưu link ảnh vào Firestore
