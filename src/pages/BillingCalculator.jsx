@@ -14,7 +14,7 @@ import { createChunkedBatch } from "../utils/chunkedBatch";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { toast } from "react-toastify";
-import { formatCurrency, unformatCurrency } from "../utils/formatters";
+import { unformatCurrency } from "../utils/formatters";
 import { useAuth } from "../context/AuthContext";
 import * as XLSX from "xlsx";
 import { calculateBillLogic } from "../utils/billingLogic";
@@ -22,18 +22,50 @@ import Button from "../components/ui/Button";
 import { Link } from "react-router-dom";
 import ConfirmModal from "../components/ui/ConfirmModal";
 import { useConfirm } from "../hooks/useConfirm";
+import { useHouses } from "../hooks/useHouses";
 
 // Sub-components (extracted for maintainability — P2 #16)
 import ManualBillingForm from "../components/billing/ManualBillingForm";
 import BillPreviewCard from "../components/billing/BillPreviewCard";
 import ExcelBillingSection from "../components/billing/ExcelBillingSection";
+import QuickGridBilling from "../components/billing/QuickGridBilling";
+
+/**
+ * Tải toàn bộ hóa đơn của một nhà trọ trong tháng/năm, trả về map { roomId: bill } (lấy bản mới nhất).
+ */
+const loadMonthBillsMap = async (houseId, thang, nam) => {
+    const q = query(
+        collection(db, "bills"),
+        where("houseId", "==", houseId),
+        where("thang", "==", thang),
+        where("nam", "==", nam)
+    );
+    const snapshot = await getDocs(q);
+    const map = {};
+    snapshot.docs.forEach((d) => {
+        const bill = { id: d.id, ...d.data() };
+        const current = map[bill.roomId];
+        const billTime = bill.createdAt?.toDate?.() || 0;
+        const currentTime = current?.createdAt?.toDate?.() || 0;
+        if (!current || billTime > currentTime) {
+            map[bill.roomId] = bill;
+        }
+    });
+    return map;
+};
+
+// Thông tin khách thuê được lưu kèm hóa đơn (phục vụ gửi Zalo nhanh)
+const tenantSnapshot = (room) => ({
+    tenKhach: room?.tenKhach || "",
+    soDienThoai: room?.soDienThoai || "",
+});
 
 function BillingCalculator() {
     const { currentUser } = useAuth();
     const { confirmState, showConfirm, hideConfirm } = useConfirm();
+    const { houses } = useHouses();
 
     // --- STATE CHUNG ---
-    const [houses, setHouses] = useState([]);
     const [selectedHouseId, setSelectedHouseId] = useState("");
     const [houseData, setHouseData] = useState(null);
     const [rooms, setRooms] = useState([]);
@@ -42,10 +74,16 @@ function BillingCalculator() {
     const thang = selectedDate.getMonth() + 1;
     const nam = selectedDate.getFullYear();
     const [isProcessing, setIsProcessing] = useState(false);
-    const [mode, setMode] = useState("manual"); // 'manual' | 'excel'
+    const [mode, setMode] = useState("grid"); // 'grid' | 'manual' | 'excel'
+
+    // --- HÓA ĐƠN ĐÃ CÓ TRONG THÁNG ---
+    const [monthBillsMap, setMonthBillsMap] = useState({});
+    const [loadingMonthBills, setLoadingMonthBills] = useState(false);
+    const [gridVersion, setGridVersion] = useState(0);
 
     // --- STATE MANUAL (NHẬP TAY) ---
     const [selectedRoom, setSelectedRoom] = useState(null);
+    const [editingBill, setEditingBill] = useState(null);
     const [chiSoDienCuMoi, setChiSoDienCuMoi] = useState("");
     const [chiSoNuocCuMoi, setChiSoNuocCuMoi] = useState("");
     const [chiSoDienMoi, setChiSoDienMoi] = useState("");
@@ -66,21 +104,6 @@ function BillingCalculator() {
     // 1. DATA FETCHING
     // ==========================================
     useEffect(() => {
-        const fetchHouses = async () => {
-            if (!currentUser) return;
-            try {
-                const q = query(collection(db, "boarding_houses"), where('ownerId', '==', currentUser.uid));
-                const snapshot = await getDocs(q);
-                const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-                setHouses(data);
-            } catch (error) {
-                console.error("Lỗi lấy nhà:", error);
-            }
-        };
-        fetchHouses();
-    }, [currentUser]);
-
-    useEffect(() => {
         const fetchRooms = async () => {
             if (!selectedHouseId) return;
             try {
@@ -98,10 +121,47 @@ function BillingCalculator() {
         fetchRooms();
     }, [selectedHouseId, houses]);
 
+    useEffect(() => {
+        let cancelled = false;
+        const run = async () => {
+            if (!selectedHouseId) {
+                setMonthBillsMap({});
+                return;
+            }
+            setLoadingMonthBills(true);
+            try {
+                const map = await loadMonthBillsMap(selectedHouseId, thang, nam);
+                if (!cancelled) {
+                    setMonthBillsMap(map);
+                    setGridVersion((v) => v + 1);
+                }
+            } catch (error) {
+                console.error("Lỗi tải hóa đơn tháng:", error);
+            } finally {
+                if (!cancelled) setLoadingMonthBills(false);
+            }
+        };
+        run();
+        return () => { cancelled = true; };
+    }, [selectedHouseId, thang, nam]);
+
+    const refreshAfterSave = async () => {
+        const [roomSnap, map] = await Promise.all([
+            getDocs(query(collection(db, "rooms"), where("houseId", "==", selectedHouseId))),
+            loadMonthBillsMap(selectedHouseId, thang, nam),
+        ]);
+        const newRooms = roomSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        newRooms.sort((a, b) => String(a.soPhong).localeCompare(String(b.soPhong), undefined, { numeric: true }));
+        setRooms(newRooms);
+        setMonthBillsMap(map);
+        setGridVersion((v) => v + 1);
+    };
+
     // ==========================================
     // 2. MANUAL BILLING LOGIC
     // ==========================================
     const resetManualForm = () => {
+        setEditingBill(null);
         setChiSoDienCuMoi("");
         setChiSoNuocCuMoi("");
         setChiSoDienMoi("");
@@ -114,10 +174,35 @@ function BillingCalculator() {
     };
 
     const handleFormattedInputChange = (input) => {
-        setAdjustmentAmountFormatted(input);
         const raw = unformatCurrency(input);
+        setAdjustmentAmountFormatted(raw);
         const parsed = parseFloat(raw);
         setAdjustmentAmount(isNaN(parsed) ? 0 : parsed);
+    };
+
+    // Chọn phòng ở chế độ Nhập tay: nếu đã có hóa đơn tháng này -> nạp lại dữ liệu (chế độ cập nhật)
+    const handleSelectManualRoom = (room) => {
+        resetManualForm();
+        setSelectedRoom(room || null);
+        if (!room) return;
+        const existing = monthBillsMap[room.id];
+        if (existing) {
+            setEditingBill(existing);
+            setChiSoDienCuMoi(existing.chiSoDienCu ?? "");
+            setChiSoNuocCuMoi(existing.chiSoNuocCu ?? "");
+            setChiSoDienMoi(existing.chiSoDienMoi ?? "");
+            setChiSoNuocMoi(existing.chiSoNuocMoi ?? "");
+            const adj = Number(existing.adjustmentAmount) || 0;
+            if (adj !== 0) {
+                setHasAdjustment(true);
+                setAdjustmentAmount(adj);
+                setAdjustmentAmountFormatted(String(adj));
+                setAdjustmentNote(existing.adjustmentNote || "");
+            }
+        } else {
+            setChiSoDienCuMoi(room.chiSoDienCu ?? "");
+            setChiSoNuocCuMoi(room.chiSoNuocCu ?? "");
+        }
     };
 
     const tinhTienThuCong = () => {
@@ -127,14 +212,16 @@ function BillingCalculator() {
             return;
         }
 
-        const isDienCuChanged = parseFloat(chiSoDienCuMoi) !== parseFloat(selectedRoom.chiSoDienCu);
-        const isNuocCuChanged = parseFloat(chiSoNuocCuMoi) !== parseFloat(selectedRoom.chiSoNuocCu);
+        // Mốc so sánh: hóa đơn đã có trong tháng (chế độ cập nhật) hoặc chỉ số hiện tại của phòng
+        const baseline = editingBill || selectedRoom;
+        const isDienCuChanged = parseFloat(chiSoDienCuMoi) !== parseFloat(baseline.chiSoDienCu);
+        const isNuocCuChanged = parseFloat(chiSoNuocCuMoi) !== parseFloat(baseline.chiSoNuocCu);
 
         const doCalculation = () => {
             const tempRoom = {
                 ...selectedRoom,
-                chiSoDienCu: chiSoDienCuMoi !== "" ? parseFloat(chiSoDienCuMoi) : parseFloat(selectedRoom.chiSoDienCu),
-                chiSoNuocCu: chiSoNuocCuMoi !== "" ? parseFloat(chiSoNuocCuMoi) : parseFloat(selectedRoom.chiSoNuocCu)
+                chiSoDienCu: chiSoDienCuMoi !== "" ? parseFloat(chiSoDienCuMoi) : parseFloat(baseline.chiSoDienCu),
+                chiSoNuocCu: chiSoNuocCuMoi !== "" ? parseFloat(chiSoNuocCuMoi) : parseFloat(baseline.chiSoNuocCu)
             };
             const result = calculateBillLogic(
                 tempRoom, houseData, chiSoDienMoi, chiSoNuocMoi,
@@ -150,7 +237,7 @@ function BillingCalculator() {
         if (isDienCuChanged || isNuocCuChanged) {
             showConfirm({
                 title: "Chỉ số cũ đã thay đổi",
-                message: `Điện: ${selectedRoom.chiSoDienCu} -> ${chiSoDienCuMoi}\nNước: ${selectedRoom.chiSoNuocCu} -> ${chiSoNuocCuMoi}\nBạn có chắc chắn muốn dùng chỉ số thay đổi này?`,
+                message: `Điện: ${baseline.chiSoDienCu} -> ${chiSoDienCuMoi}\nNước: ${baseline.chiSoNuocCu} -> ${chiSoNuocCuMoi}\nBạn có chắc chắn muốn dùng chỉ số thay đổi này?`,
                 confirmText: "Tiếp tục tính",
                 variant: "warning",
                 onConfirm: () => { hideConfirm(); doCalculation(); }
@@ -171,9 +258,12 @@ function BillingCalculator() {
             const snapshotCheck = await getDocs(qCheck);
             const billPayload = {
                 ...tongTien,
+                ...tenantSnapshot(selectedRoom),
                 thang,
                 nam,
                 ownerId: currentUser.uid,
+                status: "unpaid",
+                paidAt: null,
                 createdAt: Timestamp.now()
             };
 
@@ -189,16 +279,20 @@ function BillingCalculator() {
                             const oldId = snapshotCheck.docs[0].id;
                             await updateDoc(doc(db, "bills", oldId), {
                                 ...tongTien, thang, nam,
+                                ...tenantSnapshot(selectedRoom),
                                 ownerId: currentUser.uid,
                                 updatedAt: Timestamp.now()
                             });
+                            const newDienCu = parseFloat(chiSoDienMoi);
+                            const newNuocCu = parseFloat(chiSoNuocMoi);
                             await updateDoc(doc(db, "rooms", selectedRoom.id), {
-                                chiSoDienCu: parseFloat(chiSoDienMoi),
-                                chiSoNuocCu: parseFloat(chiSoNuocMoi),
+                                chiSoDienCu: newDienCu,
+                                chiSoNuocCu: newNuocCu,
                             });
                             toast.success("Đã cập nhật hóa đơn!");
                             resetManualForm();
                             setSelectedRoom(null);
+                            await refreshAfterSave();
                         } catch (err) {
                             toast.error("Lỗi: " + err.message);
                         } finally {
@@ -210,14 +304,17 @@ function BillingCalculator() {
                 return;
             }
 
+            const newDienCu = parseFloat(chiSoDienMoi);
+            const newNuocCu = parseFloat(chiSoNuocMoi);
             await addDoc(collection(db, "bills"), billPayload);
             await updateDoc(doc(db, "rooms", selectedRoom.id), {
-                chiSoDienCu: parseFloat(chiSoDienMoi),
-                chiSoNuocCu: parseFloat(chiSoNuocMoi),
+                chiSoDienCu: newDienCu,
+                chiSoNuocCu: newNuocCu,
             });
             toast.success("Đã lưu thành công!");
             resetManualForm();
             setSelectedRoom(null);
+            await refreshAfterSave();
         } catch (err) {
             toast.error("Lỗi: " + err.message);
         } finally {
@@ -230,16 +327,19 @@ function BillingCalculator() {
     // ==========================================
     const downloadTemplate = () => {
         if (!rooms.length) { toast.warning("Chưa có phòng nào."); return; }
-        const data = rooms.map(room => ({
-            "Số Phòng": room.soPhong,
-            "Giá Phòng": room.giaPhong,
-            "Điện Cũ": room.chiSoDienCu,
-            "Nước Cũ": room.chiSoNuocCu,
-            "Điện Mới": "",
-            "Nước Mới": "",
-            "Điều chỉnh (Thêm/Bớt)": 0,
-            "Ghi chú điều chỉnh": ""
-        }));
+        const data = rooms.map(room => {
+            const existing = monthBillsMap[room.id];
+            return {
+                "Số Phòng": room.soPhong,
+                "Giá Phòng": room.giaPhong,
+                "Điện Cũ": existing ? existing.chiSoDienCu : room.chiSoDienCu,
+                "Nước Cũ": existing ? existing.chiSoNuocCu : room.chiSoNuocCu,
+                "Điện Mới": existing ? existing.chiSoDienMoi : "",
+                "Nước Mới": existing ? existing.chiSoNuocMoi : "",
+                "Điều chỉnh (Thêm/Bớt)": existing ? (existing.adjustmentAmount || 0) : 0,
+                "Ghi chú điều chỉnh": existing ? (existing.adjustmentNote || "") : ""
+            };
+        });
         const worksheet = XLSX.utils.json_to_sheet(data);
         worksheet['!cols'] = [{ wch: 10 }, { wch: 15 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 25 }, { wch: 30 }];
         const workbook = XLSX.utils.book_new();
@@ -265,8 +365,13 @@ function BillingCalculator() {
                     const row = excelData.find(r => String(r["Số Phòng"] || "").trim() === roomNameSystem);
                     if (!row) return { status: "missing", data: { ...room, soPhong: room.soPhong } };
 
-                    const dienCuExcel = row["Điện Cũ"] !== undefined && row["Điện Cũ"] !== "" ? parseFloat(row["Điện Cũ"]) : parseFloat(room.chiSoDienCu);
-                    const nuocCuExcel = row["Nước Cũ"] !== undefined && row["Nước Cũ"] !== "" ? parseFloat(row["Nước Cũ"]) : parseFloat(room.chiSoNuocCu);
+                    // Mốc chỉ số cũ: ưu tiên hóa đơn đã có trong tháng (tránh lấy nhầm chỉ số mới làm chỉ số cũ)
+                    const existing = monthBillsMap[room.id];
+                    const baseDienCu = existing ? existing.chiSoDienCu : room.chiSoDienCu;
+                    const baseNuocCu = existing ? existing.chiSoNuocCu : room.chiSoNuocCu;
+
+                    const dienCuExcel = row["Điện Cũ"] !== undefined && row["Điện Cũ"] !== "" ? parseFloat(row["Điện Cũ"]) : parseFloat(baseDienCu);
+                    const nuocCuExcel = row["Nước Cũ"] !== undefined && row["Nước Cũ"] !== "" ? parseFloat(row["Nước Cũ"]) : parseFloat(baseNuocCu);
                     const dienMoi = row["Điện Mới"];
                     const nuocMoi = row["Nước Mới"];
                     const adjAmount = row["Điều chỉnh (Thêm/Bớt)"];
@@ -277,15 +382,16 @@ function BillingCalculator() {
                     }
 
                     const tempRoom = { ...room, chiSoDienCu: dienCuExcel, chiSoNuocCu: nuocCuExcel };
-                    const isDienCuDeviated = dienCuExcel !== parseFloat(room.chiSoDienCu);
-                    const isNuocCuDeviated = nuocCuExcel !== parseFloat(room.chiSoNuocCu);
+                    const isDienCuDeviated = dienCuExcel !== parseFloat(baseDienCu);
+                    const isNuocCuDeviated = nuocCuExcel !== parseFloat(baseNuocCu);
                     const hasDeviation = isDienCuDeviated || isNuocCuDeviated;
                     const result = calculateBillLogic(tempRoom, houseData, dienMoi, nuocMoi, adjAmount, adjNote);
+                    const extra = { ...tenantSnapshot(room), originalChiSoDienCu: baseDienCu, originalChiSoNuocCu: baseNuocCu };
 
                     if (result.isValid) {
-                        return { status: "valid", hasDeviation, ...result, data: { ...result.data, originalChiSoDienCu: room.chiSoDienCu, originalChiSoNuocCu: room.chiSoNuocCu } };
+                        return { status: "valid", hasDeviation, ...result, data: { ...result.data, ...extra } };
                     } else {
-                        return { status: "error", hasDeviation, ...result, data: { ...result.data, originalChiSoDienCu: room.chiSoDienCu, originalChiSoNuocCu: room.chiSoNuocCu } };
+                        return { status: "error", hasDeviation, ...result, data: { ...result.data, ...extra } };
                     }
                 });
 
@@ -338,12 +444,18 @@ function BillingCalculator() {
                     validItems.forEach(({ data }) => {
                         const existingBillId = existingMap[data.roomId];
                         const billRef = existingBillId ? doc(db, "bills", existingBillId) : doc(collection(db, "bills"));
+                        // eslint-disable-next-line no-unused-vars
+                        const { originalChiSoDienCu, originalChiSoNuocCu, ...billData } = data;
                         const payload = {
-                            ...data, thang, nam,
+                            ...billData, thang, nam,
                             ownerId: currentUser.uid,
                             updatedAt: Timestamp.now()
                         };
-                        if (!existingBillId) payload.createdAt = Timestamp.now();
+                        if (!existingBillId) {
+                            payload.createdAt = Timestamp.now();
+                            payload.status = "unpaid";
+                            payload.paidAt = null;
+                        }
                         batch.set(billRef, payload, { merge: true });
                         batch.update(doc(db, "rooms", data.roomId), { chiSoDienCu: data.chiSoDienMoi, chiSoNuocCu: data.chiSoNuocMoi });
                     });
@@ -351,15 +463,57 @@ function BillingCalculator() {
                     await batch.commit();
                     toast.success(`Đã xử lý xong ${validItems.length} phòng!`);
                     setExcelPreviewData([]); setExcelFile(null);
-
-                    // Refresh rooms
-                    const q = query(collection(db, "rooms"), where("houseId", "==", selectedHouseId));
-                    const snapshot = await getDocs(q);
-                    const newData = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-                    newData.sort((a, b) => String(a.soPhong).localeCompare(String(b.soPhong), undefined, { numeric: true }));
-                    setRooms(newData);
+                    await refreshAfterSave();
                 } catch (error) {
                     console.error(error); toast.error("Lỗi: " + error.message);
+                } finally {
+                    setIsProcessing(false);
+                }
+            }
+        });
+    };
+
+    // ==========================================
+    // 3b. QUICK GRID (BẢNG NHẬP NHANH)
+    // ==========================================
+    const saveQuickGrid = (items) => {
+        if (!items.length) { toast.warning("Không có dòng nào cần lưu."); return; }
+        const updateCount = items.filter(i => i.existingBillId).length;
+        const newCount = items.length - updateCount;
+
+        showConfirm({
+            title: "Lưu bảng nhập nhanh",
+            message: `Tạo mới ${newCount} hóa đơn${updateCount ? ` và cập nhật ${updateCount} hóa đơn đã có` : ""} cho tháng ${thang}/${nam}?`,
+            confirmText: `Lưu ${items.length} hóa đơn`,
+            variant: "primary",
+            onConfirm: async () => {
+                hideConfirm();
+                setIsProcessing(true);
+                try {
+                    const batch = createChunkedBatch();
+                    items.forEach(({ data, room, existingBillId }) => {
+                        const billRef = existingBillId ? doc(db, "bills", existingBillId) : doc(collection(db, "bills"));
+                        const payload = {
+                            ...data,
+                            ...tenantSnapshot(room),
+                            thang, nam,
+                            ownerId: currentUser.uid,
+                            updatedAt: Timestamp.now()
+                        };
+                        if (!existingBillId) {
+                            payload.createdAt = Timestamp.now();
+                            payload.status = "unpaid";
+                            payload.paidAt = null;
+                        }
+                        batch.set(billRef, payload, { merge: true });
+                        batch.update(doc(db, "rooms", data.roomId), { chiSoDienCu: data.chiSoDienMoi, chiSoNuocCu: data.chiSoNuocMoi });
+                    });
+                    await batch.commit();
+                    toast.success(`Đã lưu ${items.length} hóa đơn!`);
+                    await refreshAfterSave();
+                } catch (error) {
+                    console.error(error);
+                    toast.error("Lỗi: " + error.message);
                 } finally {
                     setIsProcessing(false);
                 }
@@ -387,7 +541,7 @@ function BillingCalculator() {
                 <div className="form-group">
                     <label className="form-label">Tháng &amp; Năm</label>
                     <div className="relative">
-                        <DatePicker selected={selectedDate} onChange={(date) => setSelectedDate(date)} dateFormat="MM/yyyy" showMonthYearPicker showFullMonthYearPicker className="form-input max-w-xs" wrapperClassName="w-full" />
+                        <DatePicker selected={selectedDate} onChange={(date) => { if (!date) return; setSelectedDate(date); setSelectedRoom(null); resetManualForm(); setExcelPreviewData([]); setExcelFile(null); }} dateFormat="MM/yyyy" showMonthYearPicker showFullMonthYearPicker className="form-input max-w-xs" wrapperClassName="w-full" />
                     </div>
                 </div>
                 <div className="form-group">
@@ -405,7 +559,13 @@ function BillingCalculator() {
                 <>
                     {/* MODE TOGGLE */}
                     <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
-                        <div className="flex bg-gray-100 p-1.5 rounded-xl w-fit">
+                        <div className="flex flex-wrap bg-gray-100 p-1.5 rounded-xl w-fit">
+                            <button onClick={() => setMode("grid")} className={`flex items-center gap-2 text-sm px-4 sm:px-5 py-2.5 rounded-lg font-bold transition-all ${mode === 'grid' ? 'shadow-sm bg-primary text-white' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200'}`}>
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 0 1-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0 1 12 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125M12 10.875v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 10.875c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125M13.125 12h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125M20.625 12c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5M12 14.625v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 14.625c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125m0 1.5v-1.5m0 0c0-.621.504-1.125 1.125-1.125m0 0h7.5" />
+                                </svg>
+                                Bảng nhập nhanh
+                            </button>
                             <button onClick={() => setMode("manual")} className={`flex items-center gap-2 text-sm px-4 sm:px-6 py-2.5 rounded-lg font-bold transition-all ${mode === 'manual' ? 'shadow-sm bg-white text-primary' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200'}`}>
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
                                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
@@ -427,14 +587,35 @@ function BillingCalculator() {
                         </Link>
                     </div>
 
+                    {/* MODE: QUICK GRID */}
+                    {mode === 'grid' && (
+                        loadingMonthBills || !houseData ? (
+                            <div className="text-center text-gray-500 py-10">Đang tải dữ liệu phòng & hóa đơn...</div>
+                        ) : (
+                            <QuickGridBilling
+                                key={`${selectedHouseId}-${thang}-${nam}-${gridVersion}-${rooms.length}`}
+                                rooms={rooms}
+                                houseData={houseData}
+                                existingBillsMap={monthBillsMap}
+                                onSaveAll={saveQuickGrid}
+                                isProcessing={isProcessing}
+                                thang={thang}
+                                nam={nam}
+                            />
+                        )
+                    )}
+
                     {/* MODE: MANUAL */}
                     {mode === 'manual' && (
                         <>
                             <ManualBillingForm
                                 rooms={rooms}
                                 selectedRoom={selectedRoom}
-                                setSelectedRoom={setSelectedRoom}
-                                resetManualForm={resetManualForm}
+                                onSelectRoom={handleSelectManualRoom}
+                                existingBillsMap={monthBillsMap}
+                                isEditingExisting={Boolean(editingBill)}
+                                thang={thang}
+                                nam={nam}
                                 chiSoDienCuMoi={chiSoDienCuMoi}
                                 setChiSoDienCuMoi={setChiSoDienCuMoi}
                                 chiSoNuocCuMoi={chiSoNuocCuMoi}
@@ -449,8 +630,6 @@ function BillingCalculator() {
                                 setAdjustmentNote={setAdjustmentNote}
                                 adjustmentAmountFormatted={adjustmentAmountFormatted}
                                 handleFormattedInputChange={handleFormattedInputChange}
-                                adjustmentAmount={adjustmentAmount}
-                                onFormatBlur={() => setAdjustmentAmountFormatted(formatCurrency(adjustmentAmount))}
                                 onCalculate={tinhTienThuCong}
                             />
                             <BillPreviewCard

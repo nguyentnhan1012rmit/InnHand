@@ -2,12 +2,15 @@ import React, { useState } from "react";
 import { db } from "../firebaseConfig";
 import { collection, addDoc } from "firebase/firestore";
 import { toast } from "react-toastify";
-import { unformatCurrency } from "../utils/formatters";
+import { formatCurrency, unformatCurrency } from "../utils/formatters";
 import CurrencyInput from "../components/ui/CurrencyInput";
+import ConfirmModal from "../components/ui/ConfirmModal";
+import { useConfirm } from "../hooks/useConfirm";
 import { useAuth } from "../context/AuthContext"; // <--- Import Auth
 
 function CreateBoardingHouse() {
   const { currentUser } = useAuth(); // <--- Lấy user hiện tại
+  const { confirmState, showConfirm, hideConfirm } = useConfirm();
   const [tenNhaTro, setTenNhaTro] = useState("");
   const [soPhong, setSoPhong] = useState(0);
   const [phiRac, setPhiRac] = useState("");
@@ -63,15 +66,23 @@ function CreateBoardingHouse() {
   };
 
   const handleReset = () => {
-    if (!window.confirm("Bạn có chắc muốn xóa hết dữ liệu đang nhập?")) return;
-    setTenNhaTro("");
-    setSoPhong(0);
-    setPhiRac("");
-    setPhiInternet("");
-    setGiaDien("");
-    setGiaNuoc("");
-    setNgayTinhTien("");
-    setPhongData([]);
+    showConfirm({
+      title: "Nhập lại dữ liệu",
+      message: "Bạn có chắc muốn xóa hết dữ liệu đang nhập?",
+      confirmText: "Xóa dữ liệu",
+      variant: "warning",
+      onConfirm: () => {
+        hideConfirm();
+        setTenNhaTro("");
+        setSoPhong(0);
+        setPhiRac("");
+        setPhiInternet("");
+        setGiaDien("");
+        setGiaNuoc("");
+        setNgayTinhTien("");
+        setPhongData([]);
+      }
+    });
   };
 
   const applyPriceToAll = () => {
@@ -126,6 +137,7 @@ function CreateBoardingHouse() {
       const roomPromises = phongData.map((phong) =>
         addDoc(roomsRef, {
           houseId: houseRef.id,
+          ownerId: currentUser.uid,
           soPhong: phong.soPhong,
           giaPhong: parseInt(unformatCurrency(phong.gia)) || 0,
           chiSoDienCu: parseFloat(phong.chiSoDien) || 0,
@@ -134,7 +146,10 @@ function CreateBoardingHouse() {
           createdAt: new Date(),
           tenKhach: '',
           soDienThoai: '',
-          ngayVaoO: ''
+          ngayVaoO: '',
+          trangThai: 'vacant',
+          tienCoc: 0,
+          soNguoi: 0
         })
       );
 
@@ -357,6 +372,7 @@ function CreateBoardingHouse() {
           </button>
         </div>
       </form>
+      <ConfirmModal {...confirmState} onCancel={hideConfirm} />
     </div>
   );
 }

@@ -24,22 +24,38 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
     }
 
+    // Check if the authenticated user owns the parent boarding house
+    function ownsParentHouse(houseId) {
+      return exists(/databases/$(database)/documents/boarding_houses/$(houseId))
+        && get(/databases/$(database)/documents/boarding_houses/$(houseId)).data.ownerId == request.auth.uid;
+    }
+
+    // Check ownership directly via ownerId field (fast) with fallback to parent house (backward-compatible)
+    function isResourceOwnerOrParentOwner() {
+      return isAuthenticated() && (
+        (resource.data.keys().hasAll(['ownerId']) && resource.data.ownerId == request.auth.uid)
+        || ownsParentHouse(resource.data.houseId)
+      );
+    }
+
     // ============================================
     // USER PROFILES
     // ============================================
     match /users/{userId} {
-      // Users can read/write their own profile
-      allow read, write: if isOwner(userId);
+      // Users can read their own profile; admins can read all profiles
+      allow read: if isOwner(userId) || isAdmin();
       
-      // Admins can read all users and update roles
-      allow read: if isAdmin();
-      allow update: if isAdmin();
+      // Authenticated users can create their own profile only with role == "user"
+      allow create: if isOwner(userId)
+        && request.resource.data.role == "user"
+        && request.resource.data.uid == userId;
+      
+      // Users can update their own profile EXCEPT the 'role' field; admins can update any user
+      allow update: if (isOwner(userId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']))
+        || isAdmin();
       
       // Only admins can delete user documents
       allow delete: if isAdmin();
-      
-      // Anyone authenticated can create their own user doc (during signup)
-      allow create: if isAuthenticated() && request.auth.uid == userId;
     }
 
     // ============================================
@@ -60,36 +76,34 @@ service cloud.firestore {
     // ROOMS
     // ============================================
     match /rooms/{roomId} {
-      // Allow read/write if user owns the parent boarding house
-      allow read: if isAuthenticated() 
-        && exists(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId))
-        && get(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId)).data.ownerId == request.auth.uid;
+      // Allow read/write if user owns the room directly (ownerId) or owns the parent boarding house
+      allow read: if isResourceOwnerOrParentOwner();
       
       allow create: if isAuthenticated()
-        && exists(/databases/$(database)/documents/boarding_houses/$(request.resource.data.houseId))
-        && get(/databases/$(database)/documents/boarding_houses/$(request.resource.data.houseId)).data.ownerId == request.auth.uid;
+        && (!request.resource.data.keys().hasAll(['ownerId']) || request.resource.data.ownerId == request.auth.uid)
+        && ownsParentHouse(request.resource.data.houseId);
       
-      allow update, delete: if isAuthenticated()
-        && exists(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId))
-        && get(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId)).data.ownerId == request.auth.uid;
+      allow update: if isResourceOwnerOrParentOwner()
+        && (!request.resource.data.keys().hasAll(['ownerId']) || request.resource.data.ownerId == request.auth.uid);
+
+      allow delete: if isResourceOwnerOrParentOwner();
     }
 
     // ============================================
     // BILLS / INVOICES
     // ============================================
     match /bills/{billId} {
-      // Allow read/write if user owns the parent boarding house
-      allow read: if isAuthenticated()
-        && exists(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId))
-        && get(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId)).data.ownerId == request.auth.uid;
+      // Allow read/write if user owns the bill directly (ownerId) or owns the parent boarding house
+      allow read: if isResourceOwnerOrParentOwner();
       
       allow create: if isAuthenticated()
-        && exists(/databases/$(database)/documents/boarding_houses/$(request.resource.data.houseId))
-        && get(/databases/$(database)/documents/boarding_houses/$(request.resource.data.houseId)).data.ownerId == request.auth.uid;
+        && (!request.resource.data.keys().hasAll(['ownerId']) || request.resource.data.ownerId == request.auth.uid)
+        && ownsParentHouse(request.resource.data.houseId);
       
-      allow update, delete: if isAuthenticated()
-        && exists(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId))
-        && get(/databases/$(database)/documents/boarding_houses/$(resource.data.houseId)).data.ownerId == request.auth.uid;
+      allow update: if isResourceOwnerOrParentOwner()
+        && (!request.resource.data.keys().hasAll(['ownerId']) || request.resource.data.ownerId == request.auth.uid);
+
+      allow delete: if isResourceOwnerOrParentOwner();
     }
 
     // ============================================

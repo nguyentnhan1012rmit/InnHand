@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { unformatCurrency } from '../utils/formatters';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { useConfirm } from '../hooks/useConfirm';
+import { useHouses } from '../hooks/useHouses';
 
 // Subcomponents
 import HouseSettingsForm from '../components/manage/HouseSettingsForm';
@@ -23,13 +24,13 @@ import RoomForm from '../components/manage/RoomForm';
 
 function ManageBoardingHouse() {
   const { currentUser } = useAuth();
-  const [houses, setHouses] = useState([]);
+  const { houses, setHouses, refetchHouses } = useHouses();
   const [selectedHouseId, setSelectedHouseId] = useState('');
   const [houseForm, setHouseForm] = useState({ tenNhaTro: '', phiRac: '', phiInternet: '', giaDien: '', giaNuoc: '', ngayTinhTien: '' });
 
   const [rooms, setRooms] = useState([]);
   const [selectedRoomId, setSelectedRoomId] = useState('');
-  const [roomForm, setRoomForm] = useState({ giaPhong: '', chiSoDienCu: '', chiSoNuocCu: '', khongInternet: false, soPhong: '', tenKhach: '', soDienThoai: '', ngayVaoO: '' });
+  const [roomForm, setRoomForm] = useState({ giaPhong: '', chiSoDienCu: '', chiSoNuocCu: '', khongInternet: false, soPhong: '', tenKhach: '', soDienThoai: '', ngayVaoO: '', trangThai: 'vacant', tienCoc: '', soNguoi: '' });
 
   // State thêm phòng
   const [isAddingRoom, setIsAddingRoom] = useState(false);
@@ -38,25 +39,6 @@ function ManageBoardingHouse() {
   const [loadingHouse, setLoadingHouse] = useState(false);
   const [loadingRoom, setLoadingRoom] = useState(false);
   const { confirmState, showConfirm, hideConfirm } = useConfirm();
-
-  // --- LẤY DATA NHÀ ---
-  const fetchHouses = async () => {
-    if (!currentUser) return;
-    try {
-      const q = query(collection(db, 'boarding_houses'), where('ownerId', '==', currentUser.uid));
-      const snapshot = await getDocs(q);
-      const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-      setHouses(data);
-    } catch (error) {
-      console.error("Lỗi tải danh sách nhà:", error);
-      toast.error("Không thể tải danh sách nhà trọ.");
-    }
-  };
-
-  useEffect(() => {
-    fetchHouses();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser]);
 
   // --- LẤY DATA PHÒNG ---
   const fetchRooms = async (houseId) => {
@@ -73,11 +55,11 @@ function ManageBoardingHouse() {
     if (house) {
       setHouseForm({
         tenNhaTro: house.tenNhaTro || '',
-        phiRac: house.phiRac || '',
-        phiInternet: house.phiInternet || '',
-        giaDien: house.giaDien || '',
-        giaNuoc: house.giaNuoc || '',
-        ngayTinhTien: house.ngayTinhTien || ''
+        phiRac: house.phiRac ?? '',
+        phiInternet: house.phiInternet ?? '',
+        giaDien: house.giaDien ?? '',
+        giaNuoc: house.giaNuoc ?? '',
+        ngayTinhTien: house.ngayTinhTien ?? ''
       });
     }
     fetchRooms(selectedHouseId);
@@ -91,14 +73,17 @@ function ManageBoardingHouse() {
     const room = rooms.find(r => r.id === roomId);
     if (room) {
       setRoomForm({
-        soPhong: room.soPhong || '',
-        giaPhong: room.giaPhong || '',
-        chiSoDienCu: room.chiSoDienCu || '',
-        chiSoNuocCu: room.chiSoNuocCu || '',
+        soPhong: room.soPhong ?? '',
+        giaPhong: room.giaPhong ?? '',
+        chiSoDienCu: room.chiSoDienCu ?? '',
+        chiSoNuocCu: room.chiSoNuocCu ?? '',
         khongInternet: room.khongInternet || false,
         tenKhach: room.tenKhach || '',
         soDienThoai: room.soDienThoai || '',
-        ngayVaoO: room.ngayVaoO || ''
+        ngayVaoO: room.ngayVaoO || '',
+        trangThai: room.trangThai || (room.tenKhach ? 'occupied' : 'vacant'),
+        tienCoc: room.tienCoc ?? '',
+        soNguoi: room.soNguoi ?? ''
       });
     }
   };
@@ -115,15 +100,15 @@ function ManageBoardingHouse() {
         try {
           setLoadingHouse(true);
           await updateDoc(doc(db, 'boarding_houses', selectedHouseId), {
-            tenNhaTro: houseForm.tenNhaTro,
-            phiRac: unformatCurrency(houseForm.phiRac),
-            phiInternet: unformatCurrency(houseForm.phiInternet),
-            giaDien: unformatCurrency(houseForm.giaDien),
-            giaNuoc: unformatCurrency(houseForm.giaNuoc),
-            ngayTinhTien: houseForm.ngayTinhTien
+            tenNhaTro: houseForm.tenNhaTro.trim(),
+            phiRac: Number(unformatCurrency(houseForm.phiRac)) || 0,
+            phiInternet: Number(unformatCurrency(houseForm.phiInternet)) || 0,
+            giaDien: Number(unformatCurrency(houseForm.giaDien)) || 0,
+            giaNuoc: Number(unformatCurrency(houseForm.giaNuoc)) || 0,
+            ngayTinhTien: parseInt(houseForm.ngayTinhTien, 10) || 1
           });
           toast.success('Đã lưu cấu hình!');
-          fetchHouses();
+          refetchHouses();
         } catch (error) {
           toast.error('Lỗi khi lưu.');
           console.error(error);
@@ -184,9 +169,14 @@ function ManageBoardingHouse() {
           setLoadingRoom(true);
           await updateDoc(doc(db, 'rooms', selectedRoomId), {
             ...roomForm,
-            giaPhong: parseInt(roomForm.giaPhong),
-            chiSoDienCu: parseFloat(roomForm.chiSoDienCu),
-            chiSoNuocCu: parseFloat(roomForm.chiSoNuocCu)
+            giaPhong: Number(unformatCurrency(roomForm.giaPhong)) || 0,
+            chiSoDienCu: parseFloat(roomForm.chiSoDienCu) || 0,
+            chiSoNuocCu: parseFloat(roomForm.chiSoNuocCu) || 0,
+            tienCoc: Number(unformatCurrency(roomForm.tienCoc)) || 0,
+            soNguoi: parseInt(roomForm.soNguoi, 10) || 0,
+            trangThai: ['occupied', 'vacant', 'maintenance'].includes(roomForm.trangThai) ? roomForm.trangThai : 'vacant',
+            tenKhach: (roomForm.tenKhach || '').trim(),
+            soDienThoai: (roomForm.soDienThoai || '').trim()
           });
           toast.success('Đã cập nhật phòng!');
           fetchRooms(selectedHouseId);
@@ -246,11 +236,18 @@ function ManageBoardingHouse() {
       setLoadingRoom(true);
       await addDoc(collection(db, 'rooms'), {
         houseId: selectedHouseId,
+        ownerId: currentUser.uid,
         soPhong: newRoomForm.soPhong,
-        giaPhong: parseInt(unformatCurrency(newRoomForm.giaPhong)) || 0,
+        giaPhong: Number(unformatCurrency(newRoomForm.giaPhong)) || 0,
         chiSoDienCu: parseFloat(newRoomForm.chiSoDien) || 0,
         chiSoNuocCu: parseFloat(newRoomForm.chiSoNuoc) || 0,
         khongInternet: false,
+        tenKhach: '',
+        soDienThoai: '',
+        ngayVaoO: '',
+        trangThai: 'vacant',
+        tienCoc: 0,
+        soNguoi: 0,
         createdAt: new Date()
       });
 

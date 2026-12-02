@@ -8,6 +8,7 @@ const CurrencyInput = ({
     placeholder,
     className = "",
     error = "",
+    allowNegative = false,
     ...props
 }) => {
     const [displayValue, setDisplayValue] = useState("");
@@ -15,8 +16,11 @@ const CurrencyInput = ({
 
     useEffect(() => {
         if (!isFocused) {
-            // When not focused, display formatted
-            setDisplayValue(value ? formatCurrency(value) : "");
+            if (value === "-" || value === "" || value === null || value === undefined) {
+                setDisplayValue("");
+            } else {
+                setDisplayValue(formatCurrency(value));
+            }
         } else {
             // When focused, display raw string to avoid cursor jumping
             setDisplayValue(value !== undefined && value !== null ? String(value) : "");
@@ -36,6 +40,25 @@ const CurrencyInput = ({
     const handleChange = (e) => {
         // Strip out any accidental commas typed
         const unformatted = unformatCurrency(e.target.value);
+
+        if (allowNegative && unformatted === "-") {
+            setDisplayValue("-");
+            if (onChange) {
+                onChange({
+                    ...e,
+                    target: {
+                        ...e.target,
+                        name: props.name,
+                        value: "-",
+                    }
+                });
+            }
+            return;
+        }
+
+        if (!allowNegative && String(unformatted).startsWith("-")) {
+            return;
+        }
 
         // Prevent typing alphabetic characters
         if (unformatted && isNaN(Number(unformatted))) {

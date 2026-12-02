@@ -2,8 +2,16 @@ import React from 'react';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import CurrencyInput from '../ui/CurrencyInput';
+import { getZaloLink } from '../../utils/vietqr';
+
+const ROOM_STATUS_OPTIONS = [
+    { value: 'occupied', label: 'Đang ở', cls: 'bg-emerald-600 text-white border-emerald-600' },
+    { value: 'vacant', label: 'Phòng trống', cls: 'bg-amber-500 text-white border-amber-500' },
+    { value: 'maintenance', label: 'Đang sửa', cls: 'bg-gray-600 text-white border-gray-600' },
+];
 
 function RoomForm({ roomForm, setRoomForm, handleUpdateRoom, handleDeleteSingleRoom, loadingRoom }) {
+    const zaloLink = getZaloLink(roomForm.soDienThoai);
     return (
         <div className="space-y-5 animate-fade-in">
             {/* ROOM BADGE HIỂN THỊ SỐ PHÒNG ĐANG CHỌN */}
@@ -11,6 +19,28 @@ function RoomForm({ roomForm, setRoomForm, handleUpdateRoom, handleDeleteSingleR
                 <span className="inline-block bg-white text-primary font-bold px-4 py-2 rounded-lg border border-primary/20 shadow-sm text-lg">
                     Phòng {roomForm.soPhong}
                 </span>
+            </div>
+
+            {/* Trạng thái phòng */}
+            <div>
+                <span className="block text-sm font-medium text-gray-700 mb-1">Trạng thái phòng</span>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Trạng thái phòng">
+                    {ROOM_STATUS_OPTIONS.map(opt => {
+                        const active = (roomForm.trangThai || 'vacant') === opt.value;
+                        return (
+                            <button
+                                key={opt.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                onClick={() => setRoomForm({ ...roomForm, trangThai: opt.value })}
+                                className={`px-3 py-2 rounded-lg text-sm font-semibold border transition ${active ? opt.cls : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'}`}
+                            >
+                                {opt.label}
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
 
             <CurrencyInput
@@ -54,13 +84,43 @@ function RoomForm({ roomForm, setRoomForm, handleUpdateRoom, handleDeleteSingleR
                         onChange={e => setRoomForm({ ...roomForm, tenKhach: e.target.value })}
                         placeholder="Nhập tên khách..."
                     />
-                    <Input
-                        label="Số điện thoại"
-                        type="tel"
-                        value={roomForm.soDienThoai || ''}
-                        onChange={e => setRoomForm({ ...roomForm, soDienThoai: e.target.value })}
-                        placeholder="Nhập SĐT..."
-                    />
+                    <div className="flex items-end gap-2">
+                        <Input
+                            label="Số điện thoại"
+                            type="tel"
+                            value={roomForm.soDienThoai || ''}
+                            onChange={e => setRoomForm({ ...roomForm, soDienThoai: e.target.value })}
+                            placeholder="Nhập SĐT..."
+                            className="flex-1"
+                        />
+                        {zaloLink && (
+                            <a
+                                href={zaloLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mb-4 inline-flex items-center justify-center min-h-[42px] px-3 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-sm font-bold transition"
+                                aria-label="Mở Zalo khách thuê"
+                            >
+                                Zalo
+                            </a>
+                        )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <CurrencyInput
+                            label="Tiền cọc (VNĐ)"
+                            value={roomForm.tienCoc}
+                            onChange={e => setRoomForm({ ...roomForm, tienCoc: e.target.value })}
+                            placeholder="0"
+                        />
+                        <Input
+                            label="Số người ở"
+                            type="number"
+                            min="0"
+                            value={roomForm.soNguoi ?? ''}
+                            onChange={e => setRoomForm({ ...roomForm, soNguoi: e.target.value })}
+                            placeholder="0"
+                        />
+                    </div>
                     <Input
                         label="Ngày vào ở"
                         type="date"

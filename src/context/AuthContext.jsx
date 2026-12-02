@@ -18,12 +18,45 @@ export function useAuth() {
   return useContext(AuthContext);
 }
 
+function buildUserObject(firebaseUser, firestoreData = {}) {
+  if (!firebaseUser) return null;
+  const { uid: _uid, email: _email, role, displayName, photoURL, ...safeUserData } = firestoreData;
+  return Object.assign(
+    Object.create(Object.getPrototypeOf(firebaseUser)),
+    firebaseUser,
+    safeUserData,
+    {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      role: role || "user",
+      displayName: displayName || firebaseUser.displayName || "",
+      photoURL: photoURL || firebaseUser.photoURL || "",
+    }
+  );
+}
+
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  function signup(email, password) {
-    return createUserWithEmailAndPassword(auth, email, password);
+  async function signup(email, password) {
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    const user = userCredential.user;
+    const defaultDisplayName = user.displayName || email.split("@")[0] || "Người dùng";
+
+    await setDoc(
+      doc(db, "users", user.uid),
+      {
+        uid: user.uid,
+        email: user.email,
+        role: "user",
+        displayName: defaultDisplayName,
+        createdAt: new Date(),
+      },
+      { merge: true }
+    );
+
+    return userCredential;
   }
 
   function login(email, password) {
@@ -38,49 +71,77 @@ export function AuthProvider({ children }) {
     return sendPasswordResetEmail(auth, email);
   }
 
-  function updateUserProfile(user, data) {
-    return updateProfile(user, data);
+  async function updateUserProfile(user, data) {
+    const targetUser = auth.currentUser || user;
+    const firestoreUpdates = {};
+
+    if (data.displayName !== undefined) {
+      firestoreUpdates.displayName = data.displayName;
+    }
+    if (data.photoURL !== undefined) {
+      firestoreUpdates.photoURL = data.photoURL;
+    }
+
+    // Firebase Auth photoURL has a 2048-char limit; do not pass Base64 strings to Auth
+    const authUpdates = {};
+    if (data.displayName !== undefined) {
+      authUpdates.displayName = data.displayName;
+    }
+    if (data.photoURL && !data.photoURL.startsWith("data:") && data.photoURL.length <= 2000) {
+      authUpdates.photoURL = data.photoURL;
+    }
+
+    if (targetUser && Object.keys(authUpdates).length > 0) {
+      await updateProfile(targetUser, authUpdates);
+    }
+
+    if (targetUser?.uid && Object.keys(firestoreUpdates).length > 0) {
+      await setDoc(doc(db, "users", targetUser.uid), firestoreUpdates, { merge: true });
+    }
+
+    setCurrentUser((prev) => {
+      const baseUser = targetUser || prev;
+      if (!baseUser) return prev;
+      return buildUserObject(baseUser, {
+        ...(prev || {}),
+        ...firestoreUpdates,
+      });
+    });
   }
 
   function updateUserPassword(user, newPassword) {
-    return updatePassword(user, newPassword);
+    const targetUser = auth.currentUser || user;
+    return updatePassword(targetUser, newPassword);
   }
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         try {
-          let role = "user";
-
           // Secure Role Check: Always verify role via Firestore database, never hardcode based on email
           const userDocRef = doc(db, "users", user.uid);
           const userDocSnap = await getDoc(userDocRef);
 
           if (userDocSnap.exists()) {
             const data = userDocSnap.data();
-            role = data.role || "user";
-            // Extract only safe custom fields from Firestore (never overwrite Firebase Auth internals)
-            var { uid: _uid, email: _email, role: _role, ...safeUserData } = data;
-            Object.assign(user, safeUserData);
+            setCurrentUser(buildUserObject(user, data));
           } else {
             // Auto-create standard user document for new signups
-            await setDoc(userDocRef, {
+            const defaultProfile = {
               uid: user.uid,
               email: user.email,
               role: "user",
-              displayName: user.displayName || "Boarding House App User",
-              createdAt: new Date()
-            });
+              displayName: user.displayName || user.email?.split("@")[0] || "Người dùng",
+              createdAt: new Date(),
+            };
+            await setDoc(userDocRef, defaultProfile, { merge: true });
+            setCurrentUser(buildUserObject(user, defaultProfile));
           }
-
-          // Attach role to user object
-          const userWithRole = { ...user, role: role };
-          setCurrentUser(userWithRole);
 
         } catch (error) {
           console.error("Error fetching user data/role:", error);
           // Safe fallback
-          setCurrentUser({ ...user, role: "user" });
+          setCurrentUser(buildUserObject(user, { role: "user" }));
         }
       } else {
         setCurrentUser(null);

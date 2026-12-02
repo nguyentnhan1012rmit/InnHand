@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 
 /**
  * A styled confirmation modal that replaces ugly native window.confirm().
@@ -11,7 +11,9 @@ import React from 'react';
  *     confirmText="Xóa"
  *     cancelText="Hủy"
  *     variant="danger"       // 'danger' | 'warning' | 'primary'
- *     onConfirm={() => { ... }}
+ *     checkboxLabel="Khôi phục chỉ số cũ"
+ *     defaultChecked={true}
+ *     onConfirm={(isChecked) => { ... }}
  *     onCancel={() => setShowConfirm(false)}
  *   />
  */
@@ -22,9 +24,19 @@ function ConfirmModal({
   confirmText = "Xác nhận",
   cancelText = "Hủy",
   variant = "danger",
+  checkboxLabel = null,
+  defaultChecked = false,
   onConfirm,
   onCancel,
 }) {
+  const [checked, setChecked] = useState(defaultChecked);
+
+  useEffect(() => {
+    if (isOpen) {
+      setChecked(Boolean(defaultChecked));
+    }
+  }, [isOpen, defaultChecked]);
+
   if (!isOpen) return null;
 
   const variantStyles = {
@@ -79,6 +91,19 @@ function ConfirmModal({
           <div className="flex-1 min-w-0">
             <h3 className="text-lg font-bold text-gray-900">{title}</h3>
             <p className="mt-2 text-sm text-gray-600 whitespace-pre-line">{message}</p>
+            {checkboxLabel && (
+              <label className="mt-4 flex items-start gap-2.5 p-3 rounded-xl bg-gray-50 border border-gray-200 cursor-pointer hover:bg-gray-100 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => setChecked(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-xs sm:text-sm font-medium text-gray-700 select-none">
+                  {checkboxLabel}
+                </span>
+              </label>
+            )}
           </div>
         </div>
 
@@ -91,7 +116,7 @@ function ConfirmModal({
             {cancelText}
           </button>
           <button
-            onClick={onConfirm}
+            onClick={() => onConfirm(checked)}
             className={`px-4 py-2 text-sm font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-offset-1 transition-colors shadow-sm ${style.button}`}
           >
             {confirmText}

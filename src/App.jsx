@@ -1,6 +1,6 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import ErrorBoundary from "./components/ui/ErrorBoundary";
-import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { AuthProvider } from "./context/AuthContext";
@@ -10,20 +10,20 @@ import Navigation from "./components/layout/Navigation";
 import Sidebar from "./components/layout/Sidebar";
 import PrivateRoute from "./components/routes/PrivateRoute";
 import AdminRoute from "./components/routes/AdminRoute";
+import Skeleton from "./components/ui/Skeleton";
 
-// Import Pages
-import CreateBoardingHouse from "./pages/CreateBoardingHouse";
-import BillingCalculator from "./pages/BillingCalculator";
-import InvoiceManager from "./pages/InvoiceManager";
-import ManageBoardingHouse from "./pages/ManageBoardingHouse";
-import LandingPage from "./pages/LandingPage";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import ForgotPassword from "./pages/ForgotPassword";
-import Profile from "./pages/Profile";
-import AdminDashboard from "./pages/AdminDashboard";
-import Dashboard from "./pages/Dashboard";
-import { Navigate } from "react-router-dom";
+// Lazy-loaded Pages
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Profile = lazy(() => import("./pages/Profile"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const CreateBoardingHouse = lazy(() => import("./pages/CreateBoardingHouse"));
+const BillingCalculator = lazy(() => import("./pages/BillingCalculator"));
+const InvoiceManager = lazy(() => import("./pages/InvoiceManager"));
+const ManageBoardingHouse = lazy(() => import("./pages/ManageBoardingHouse"));
 
 function Layout({ children }) {
   const location = useLocation();
@@ -59,28 +59,30 @@ function App() {
     <AuthProvider>
       <Router>
         <Layout>
-          <Routes>
-            {/* Public Routes */}
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Suspense fallback={<Skeleton.Page />}>
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
 
-            {/* Private Routes */}
-            <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
-            <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
+              {/* Private Routes */}
+              <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
+              <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
 
-            {/* ADMIN ROUTE: Được bảo vệ bởi check role */}
-            <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+              {/* ADMIN ROUTE: Được bảo vệ bởi check role */}
+              <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
 
-            <Route path="/create-house" element={<PrivateRoute><CreateBoardingHouse /></PrivateRoute>} />
-            <Route path="/calculate" element={<PrivateRoute><BillingCalculator /></PrivateRoute>} />
-            <Route path="/invoices" element={<PrivateRoute><InvoiceManager /></PrivateRoute>} />
-            <Route path="/manage" element={<PrivateRoute><ManageBoardingHouse /></PrivateRoute>} />
+              <Route path="/create-house" element={<PrivateRoute><CreateBoardingHouse /></PrivateRoute>} />
+              <Route path="/calculate" element={<PrivateRoute><BillingCalculator /></PrivateRoute>} />
+              <Route path="/invoices" element={<PrivateRoute><InvoiceManager /></PrivateRoute>} />
+              <Route path="/manage" element={<PrivateRoute><ManageBoardingHouse /></PrivateRoute>} />
 
-            {/* 404 Catch-all Route */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              {/* 404 Catch-all Route */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </Layout>
         <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} toastClassName="!rounded-2xl shadow-xl shadow-primary/10 border border-white/50 backdrop-blur-md bg-white/90" />
       </Router>

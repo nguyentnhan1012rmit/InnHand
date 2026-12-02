@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { db } from "../firebaseConfig";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs, query, where, doc, updateDoc, Timestamp } from "firebase/firestore";
 import { useAuth } from "../context/AuthContext";
 import { formatCurrency } from "../utils/formatters";
 import { Link } from "react-router-dom";
+import { toast } from "react-toastify";
 import Skeleton from "../components/ui/Skeleton";
+import { useHouses } from "../hooks/useHouses";
 
 function Dashboard() {
   const { currentUser } = useAuth();
+  const { houses, loadingHouses } = useHouses();
   const [stats, setStats] = useState({
     totalHouses: 0,
     totalRooms: 0,
@@ -15,7 +18,8 @@ function Dashboard() {
     totalRevenueThisMonth: 0,
   });
   const [recentBills, setRecentBills] = useState([]);
-  const [houses, setHouses] = useState([]);
+  const [monthBills, setMonthBills] = useState([]);
+  const [togglingId, setTogglingId] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const now = new Date();
@@ -24,43 +28,57 @@ function Dashboard() {
 
   useEffect(() => {
     const fetchDashboardData = async () => {
-      if (!currentUser) return;
+      if (!currentUser || loadingHouses) return;
       setLoading(true);
       try {
-        // Fetch houses
-        const houseQ = query(collection(db, "boarding_houses"), where("ownerId", "==", currentUser.uid));
-        const houseSnap = await getDocs(houseQ);
-        const housesData = houseSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setHouses(housesData);
-
-        // Fetch all rooms
-        let totalRooms = 0;
-        const houseIds = housesData.map((h) => h.id);
-        for (let i = 0; i < houseIds.length; i += 30) {
-          const chunk = houseIds.slice(i, i + 30);
-          const roomQ = query(collection(db, "rooms"), where("houseId", "in", chunk));
-          const roomSnap = await getDocs(roomQ);
-          totalRooms += roomSnap.size;
+        const houseIds = houses.map((h) => h.id);
+        if (houseIds.length === 0) {
+          setStats({
+            totalHouses: 0,
+            totalRooms: 0,
+            totalBillsThisMonth: 0,
+            totalRevenueThisMonth: 0,
+          });
+          setRecentBills([]);
+          setMonthBills([]);
+          return;
         }
 
-        // Fetch this month's bills
-        let allBills = [];
+        const chunks = [];
         for (let i = 0; i < houseIds.length; i += 30) {
-          const chunk = houseIds.slice(i, i + 30);
-          const billQ = query(
-            collection(db, "bills"),
-            where("houseId", "in", chunk),
-            where("thang", "==", currentMonth),
-            where("nam", "==", currentYear)
-          );
-          const billSnap = await getDocs(billQ);
-          allBills = allBills.concat(billSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+          chunks.push(houseIds.slice(i, i + 30));
         }
+
+        // Fetch rooms and this month's bills in parallel
+        const [roomSnapshots, billSnapshots] = await Promise.all([
+          Promise.all(
+            chunks.map((chunk) =>
+              getDocs(query(collection(db, "rooms"), where("houseId", "in", chunk)))
+            )
+          ),
+          Promise.all(
+            chunks.map((chunk) =>
+              getDocs(
+                query(
+                  collection(db, "bills"),
+                  where("houseId", "in", chunk),
+                  where("thang", "==", currentMonth),
+                  where("nam", "==", currentYear)
+                )
+              )
+            )
+          ),
+        ]);
+
+        const totalRooms = roomSnapshots.reduce((sum, snap) => sum + snap.size, 0);
+        const allBills = billSnapshots.flatMap((snap) =>
+          snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        );
 
         const totalRevenue = allBills.reduce((sum, b) => sum + (b.tongTien || 0), 0);
 
         setStats({
-          totalHouses: housesData.length,
+          totalHouses: houses.length,
           totalRooms,
           totalBillsThisMonth: allBills.length,
           totalRevenueThisMonth: totalRevenue,
@@ -73,6 +91,7 @@ function Dashboard() {
           return bTime - aTime;
         });
         setRecentBills(allBills.slice(0, 5));
+        setMonthBills(allBills);
       } catch (error) {
         console.error("Lỗi tải dashboard:", error);
       } finally {
@@ -80,9 +99,33 @@ function Dashboard() {
       }
     };
     fetchDashboardData();
-  }, [currentUser]);
+  }, [currentUser, houses, loadingHouses, currentMonth, currentYear]);
 
   const getHouseName = (houseId) => houses.find((h) => h.id === houseId)?.tenNhaTro || "";
+
+  // Thống kê thu tiền tháng hiện tại
+  const paidAmount = monthBills.reduce((sum, b) => sum + (b.status === "paid" ? Number(b.tongTien) || 0 : 0), 0);
+  const unpaidAmount = stats.totalRevenueThisMonth - paidAmount;
+  const paidPercent = stats.totalRevenueThisMonth > 0 ? Math.round((paidAmount / stats.totalRevenueThisMonth) * 100) : 0;
+
+  const handleToggleStatus = async (bill) => {
+    if (togglingId) return;
+    const nextStatus = bill.status === "paid" ? "unpaid" : "paid";
+    const paidAt = nextStatus === "paid" ? Timestamp.now() : null;
+    setTogglingId(bill.id);
+    try {
+      await updateDoc(doc(db, "bills", bill.id), { status: nextStatus, paidAt });
+      const patch = (b) => (b.id === bill.id ? { ...b, status: nextStatus, paidAt } : b);
+      setRecentBills((prev) => prev.map(patch));
+      setMonthBills((prev) => prev.map(patch));
+      toast.success(nextStatus === "paid" ? `Phòng ${bill.soPhong}: Đã thu tiền` : `Phòng ${bill.soPhong}: Chuyển về Chưa thu`);
+    } catch (error) {
+      console.error("Lỗi cập nhật trạng thái:", error);
+      toast.error("Không thể cập nhật trạng thái thanh toán.");
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const statCards = [
     {
@@ -170,6 +213,25 @@ function Dashboard() {
         ))}
       </div>
 
+      {/* Tiến độ thu tiền */}
+      {stats.totalBillsThisMonth > 0 && (
+        <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
+            <div>
+              <p className="text-sm font-bold text-gray-800">Tiến độ thu tiền T{currentMonth}/{currentYear}</p>
+              <p className="text-xs text-gray-500">Đã thu {formatCurrency(paidAmount)} / {formatCurrency(stats.totalRevenueThisMonth)} đ</p>
+            </div>
+            <div className="flex gap-4 text-sm tabular-nums">
+              <span className="text-emerald-700 font-bold">Đã thu: {formatCurrency(paidAmount)} đ</span>
+              <span className="text-amber-700 font-bold">Còn nợ: {formatCurrency(unpaidAmount)} đ</span>
+            </div>
+          </div>
+          <div className="w-full h-2.5 bg-amber-100 rounded-full overflow-hidden" role="progressbar" aria-valuenow={paidPercent} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${paidPercent}%` }} />
+          </div>
+        </div>
+      )}
+
       {/* Quick Actions + Recent Bills */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Quick Actions */}
@@ -249,7 +311,9 @@ function Dashboard() {
                     <th className="text-right text-xs font-bold text-gray-500 uppercase pb-3">Tiền phòng</th>
                     <th className="text-right text-xs font-bold text-gray-500 uppercase pb-3">Điện</th>
                     <th className="text-right text-xs font-bold text-gray-500 uppercase pb-3">Nước</th>
+                    <th className="text-right text-xs font-bold text-gray-500 uppercase pb-3">Dịch vụ</th>
                     <th className="text-right text-xs font-bold text-gray-500 uppercase pb-3 font-extrabold">Tổng</th>
+                    <th className="text-center text-xs font-bold text-gray-500 uppercase pb-3">Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
@@ -264,7 +328,21 @@ function Dashboard() {
                       <td className="py-3 text-sm text-right text-gray-600">{formatCurrency(bill.tienPhong)}</td>
                       <td className="py-3 text-sm text-right text-gray-600">{formatCurrency(bill.tienDien)}</td>
                       <td className="py-3 text-sm text-right text-gray-600">{formatCurrency(bill.tienNuoc)}</td>
-                      <td className="py-3 text-sm text-right font-bold text-primary-dark">{formatCurrency(bill.tongTien)}</td>
+                      <td className="py-3 text-sm text-right text-gray-600">{formatCurrency((bill.tienRac || 0) + (bill.tienInternet || 0))}</td>
+                      <td className="py-3 text-sm text-right font-bold text-primary-dark tabular-nums">{formatCurrency(bill.tongTien)}</td>
+                      <td className="py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStatus(bill)}
+                          disabled={togglingId === bill.id}
+                          aria-label={`Đổi trạng thái thanh toán phòng ${bill.soPhong}`}
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border transition disabled:opacity-50 ${bill.status === "paid"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                            : "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"}`}
+                        >
+                          {bill.status === "paid" ? "Đã thu" : "Chưa thu"}
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

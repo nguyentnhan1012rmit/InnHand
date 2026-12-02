@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { db } from "../firebaseConfig";
 import { collection, getDocs, deleteDoc, doc, updateDoc } from "firebase/firestore";
-// import { useAuth } from "../context/AuthContext"; // Unused
+import { useAuth } from "../context/AuthContext";
 import { toast } from "react-toastify";
+import ConfirmModal from "../components/ui/ConfirmModal";
+import { useConfirm } from "../hooks/useConfirm";
 
 function AdminDashboard() {
-  // const { currentUser } = useAuth(); // Unused
+  const { currentUser } = useAuth();
+  const { confirmState, showConfirm, hideConfirm } = useConfirm();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -33,6 +36,10 @@ function AdminDashboard() {
 
   // --- CẬP NHẬT VAI TRÒ ---
   const handleUpdateRole = async (userId, newRole) => {
+    if (userId === currentUser?.uid) {
+      return toast.warning("Bạn không thể tự thay đổi quyền của chính mình!");
+    }
+
     const targetUser = users.find(u => u.id === userId);
     if (targetUser?.email === 'admin@admin.com') {
       return toast.warning("Bạn không thể thay đổi quyền của Super Admin!");
@@ -53,22 +60,33 @@ function AdminDashboard() {
   };
 
   // --- XÓA USER ---
-  const handleDeleteUser = async (userId) => {
+  const handleDeleteUser = (userId) => {
+    if (userId === currentUser?.uid) {
+      return toast.error("Bạn không thể tự xóa tài khoản của chính mình!");
+    }
+
     const targetUser = users.find(u => u.id === userId);
     if (targetUser?.email === 'admin@admin.com') {
       return toast.error("Không thể xóa tài khoản Super Admin!");
     }
 
-    if (!window.confirm("CẢNH BÁO: Xóa người dùng này sẽ xóa vĩnh viễn quyền truy cập của họ.\nBạn có chắc chắn không?")) return;
-
-    try {
-      await deleteDoc(doc(db, "users", userId));
-      setUsers(users.filter(user => user.id !== userId));
-      toast.success("Đã xóa người dùng khỏi hệ thống");
-    } catch (error) {
-      console.error("Lỗi xóa user:", error);
-      toast.error("Lỗi khi xóa người dùng");
-    }
+    showConfirm({
+      title: "Xóa người dùng",
+      message: "CẢNH BÁO: Xóa người dùng này sẽ xóa vĩnh viễn quyền truy cập của họ.\nBạn có chắc chắn không?",
+      confirmText: "Xóa người dùng",
+      variant: "danger",
+      onConfirm: async () => {
+        hideConfirm();
+        try {
+          await deleteDoc(doc(db, "users", userId));
+          setUsers(users.filter(user => user.id !== userId));
+          toast.success("Đã xóa người dùng khỏi hệ thống");
+        } catch (error) {
+          console.error("Lỗi xóa user:", error);
+          toast.error("Lỗi khi xóa người dùng");
+        }
+      }
+    });
   };
 
   return (
@@ -181,6 +199,7 @@ function AdminDashboard() {
           </table>
         </div>
       </div>
+      <ConfirmModal {...confirmState} onCancel={hideConfirm} />
     </div>
   );
 }

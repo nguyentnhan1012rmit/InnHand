@@ -2,8 +2,6 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "react-toastify";
-import { db } from "../firebaseConfig";
-import { doc, setDoc } from "firebase/firestore";
 
 function Register() {
   const [email, setEmail] = useState("");
@@ -31,21 +29,11 @@ function Register() {
     try {
       setLoading(true);
 
-      const userCredential = await signup(email, password);
-      const user = userCredential.user;
-
-      // Lưu thông tin User vào Firestore
-      await setDoc(doc(db, "users", user.uid), {
-        uid: user.uid,
-        email: user.email,
-        role: "user",
-        createdAt: new Date(),
-        displayName: ""
-      });
+      await signup(email, password);
 
       toast.success("Đăng ký tài khoản thành công");
 
-      // LOGIC MỚI: Chuyển về Landing Page với replace: true để không back lại được
+      // Chuyển về Landing Page với replace: true để không back lại được
       navigate("/", { replace: true });
 
     } catch (error) {

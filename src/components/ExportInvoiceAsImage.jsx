@@ -1,52 +1,84 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { toBlob } from "html-to-image";
 import { saveAs } from "file-saver";
 import InvoiceImagePreview from "./InvoiceImagePreview";
 import { toast } from "react-toastify";
 
+const waitForNodeAndImages = async (getNode) => {
+  let node = null;
+  for (let i = 0; i < 30; i++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    node = getNode();
+    if (node) break;
+  }
+  if (!node) return null;
+
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+
+  const images = Array.from(node.querySelectorAll("img"));
+  await Promise.all(
+    images.map((img) =>
+      img.complete
+        ? Promise.resolve()
+        : new Promise((resolve) => {
+            img.addEventListener("load", resolve, { once: true });
+            img.addEventListener("error", resolve, { once: true });
+          })
+    )
+  );
+  return node;
+};
+
 function ExportInvoiceAsImage({ bill, houseDetails, billingInfo }) {
-  const hiddenRef = useRef();
+  const hiddenRef = useRef(null);
+  const [isRendering, setIsRendering] = useState(false);
+
+  const captureBlob = async () => {
+    setIsRendering(true);
+    const node = await waitForNodeAndImages(() => hiddenRef.current);
+    if (!node) {
+      throw new Error("Không tìm thấy vùng tạo ảnh hóa đơn");
+    }
+    return toBlob(node, {
+      cacheBust: true,
+      pixelRatio: 3,
+      backgroundColor: "white",
+    });
+  };
 
   const handleCopy = async () => {
-    if (!hiddenRef.current) return;
+    if (isRendering) return;
 
     try {
-      const blob = await toBlob(hiddenRef.current, {
-        cacheBust: true,
-        pixelRatio: 3,
-        backgroundColor: "white"
-      });
-
+      const blob = await captureBlob();
       await navigator.clipboard.write([
         new ClipboardItem({
-          [blob.type]: blob
-        })
+          [blob.type]: blob,
+        }),
       ]);
 
       toast.success("Đã copy ảnh hóa đơn!");
     } catch (error) {
       console.error("Lỗi khi copy ảnh: ", error);
       toast.error("Không thể copy ảnh (Trình duyệt không hỗ trợ?)");
+    } finally {
+      setIsRendering(false);
     }
   };
 
   const handleExport = async () => {
-    // ... (logic cũ giữ nguyên)
-    if (!hiddenRef.current) return;
+    if (isRendering) return;
 
     try {
-      const blob = await toBlob(hiddenRef.current, {
-        cacheBust: true,
-        pixelRatio: 3,
-        backgroundColor: "white"
-      });
-
-      const fileName = `${houseDetails.tenNhaTro}_Phong${bill.soPhong}.png`.replace(/\s+/g, "_");
+      const blob = await captureBlob();
+      const fileName = `${houseDetails?.tenNhaTro || "NhaTro"}_Phong${bill.soPhong}.png`.replace(/\s+/g, "_");
       saveAs(blob, fileName);
       toast.success("Đã lưu ảnh thành công!");
     } catch (error) {
       console.error("Lỗi khi xuất ảnh: ", error);
       toast.error("Không thể xuất ảnh");
+    } finally {
+      setIsRendering(false);
     }
   };
 
@@ -54,7 +86,8 @@ function ExportInvoiceAsImage({ bill, houseDetails, billingInfo }) {
     <>
       <button
         onClick={handleCopy}
-        className="btn-icon-hover"
+        disabled={isRendering}
+        className="btn-icon-hover disabled:opacity-50"
         title="Copy ảnh hóa đơn"
       >
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
@@ -64,7 +97,8 @@ function ExportInvoiceAsImage({ bill, houseDetails, billingInfo }) {
 
       <button
         onClick={handleExport}
-        className="btn-icon-hover"
+        disabled={isRendering}
+        className="btn-icon-hover disabled:opacity-50"
         title="Tải ảnh hóa đơn"
       >
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
@@ -72,12 +106,14 @@ function ExportInvoiceAsImage({ bill, houseDetails, billingInfo }) {
         </svg>
       </button>
 
-      {/* Vùng render ẩn */}
-      <div style={{ position: "absolute", left: "-9999px", top: 0 }}>
-        <div ref={hiddenRef} className="bg-white p-4">
-          <InvoiceImagePreview bill={bill} houseName={houseDetails} billingInfo={billingInfo} />
+      {/* Chỉ render vùng ẩn khi người dùng bấm xuất/copy */}
+      {isRendering && (
+        <div style={{ position: "fixed", left: "-9999px", top: 0, pointerEvents: "none" }} aria-hidden="true">
+          <div ref={hiddenRef} className="bg-white p-4">
+            <InvoiceImagePreview bill={bill} houseName={houseDetails} billingInfo={billingInfo} />
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

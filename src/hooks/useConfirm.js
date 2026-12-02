@@ -25,6 +25,8 @@ export function useConfirm() {
     confirmText: 'Xác nhận',
     cancelText: 'Hủy',
     variant: 'danger',
+    checkboxLabel: null,
+    defaultChecked: false,
     onConfirm: () => {},
   });
 
@@ -36,6 +38,8 @@ export function useConfirm() {
       confirmText: options.confirmText || 'Xác nhận',
       cancelText: options.cancelText || 'Hủy',
       variant: options.variant || 'danger',
+      checkboxLabel: options.checkboxLabel || null,
+      defaultChecked: options.defaultChecked ?? false,
       onConfirm: options.onConfirm || (() => {}),
     });
   }, []);

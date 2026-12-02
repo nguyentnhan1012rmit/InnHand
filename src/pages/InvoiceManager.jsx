@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { db } from "../firebaseConfig";
-import { collection, getDocs, query, where, doc, getDoc, deleteDoc } from "firebase/firestore";
+import { collection, getDocs, query, where, doc, getDoc, deleteDoc, updateDoc, Timestamp } from "firebase/firestore";
 
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -15,13 +15,15 @@ import InvoicePreviewModal from "../components/InvoicePreviewModal";
 import ConfirmModal from "../components/ui/ConfirmModal";
 import Skeleton from "../components/ui/Skeleton";
 import { useConfirm } from "../hooks/useConfirm";
+import { useHouses } from "../hooks/useHouses";
 import Button from "../components/ui/Button";
 import { toast } from "react-toastify";
+import { getZaloLink } from "../utils/vietqr";
 
 function InvoiceManager() {
   const { currentUser } = useAuth();
+  const { houses, loadingHouses } = useHouses();
   const [bills, setBills] = useState([]);
-  const [houses, setHouses] = useState([]);
   const [filteredBills, setFilteredBills] = useState([]);
   const [selectedHouseId, setSelectedHouseId] = useState("");
 
@@ -31,9 +33,13 @@ function InvoiceManager() {
   const [loading, setLoading] = useState(false);
 
   const [sortConfig, setSortConfig] = useState({ key: 'house', direction: 'asc' });
+  const [statusFilter, setStatusFilter] = useState("all"); // 'all' | 'unpaid' | 'paid'
+  const [roomsMap, setRoomsMap] = useState({});
+  const [togglingId, setTogglingId] = useState(null);
 
   // State thông tin thanh toán (Bank + QR)
   const [billingInfo, setBillingInfo] = useState({
+    bankBin: "",
     bankName: "",
     bankAccount: "",
     bankHolder: "",
@@ -49,13 +55,27 @@ function InvoiceManager() {
     showConfirm({
       title: "Xóa hóa đơn",
       message: `Bạn có chắc muốn xóa hóa đơn phòng ${bill.soPhong} (${houseName}) tháng ${bill.thang}/${bill.nam}?\nThao tác này không thể hoàn tác.`,
+      checkboxLabel: bill.roomId
+        ? `Khôi phục chỉ số cũ cho phòng ${bill.soPhong} (Điện: ${bill.chiSoDienCu ?? 0}, Nước: ${bill.chiSoNuocCu ?? 0})`
+        : null,
+      defaultChecked: true,
       confirmText: "Xóa hóa đơn",
       variant: "danger",
-      onConfirm: async () => {
+      onConfirm: async (restoreMeters) => {
         try {
           await deleteDoc(doc(db, "bills", bill.id));
+          if (restoreMeters && bill.roomId) {
+            await updateDoc(doc(db, "rooms", bill.roomId), {
+              chiSoDienCu: parseFloat(bill.chiSoDienCu) || 0,
+              chiSoNuocCu: parseFloat(bill.chiSoNuocCu) || 0,
+            });
+          }
           setBills(prev => prev.filter(b => b.id !== bill.id));
-          toast.success("Đã xóa hóa đơn!");
+          toast.success(
+            restoreMeters && bill.roomId
+              ? `Đã xóa hóa đơn và khôi phục chỉ số cũ cho phòng ${bill.soPhong}!`
+              : "Đã xóa hóa đơn!"
+          );
         } catch (error) {
           console.error("Lỗi xóa hóa đơn:", error);
           toast.error("Lỗi khi xóa hóa đơn.");
@@ -76,6 +96,7 @@ function InvoiceManager() {
         if (userSnap.exists()) {
           const data = userSnap.data();
           setBillingInfo({
+            bankBin: data.bankBin || "",
             bankName: data.bankName || "",
             bankAccount: data.bankAccount || "",
             bankHolder: data.bankHolder || "",
@@ -89,44 +110,33 @@ function InvoiceManager() {
     fetchBillingInfo();
   }, [currentUser]);
 
-  // 1. Tải danh sách nhà trọ
-  useEffect(() => {
-    const fetchHouses = async () => {
-      if (!currentUser) return;
-      try {
-        const q = query(collection(db, "boarding_houses"), where('ownerId', '==', currentUser.uid));
-        const snapshot = await getDocs(q);
-        const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-        setHouses(data);
-      } catch (error) {
-        console.error("Lỗi tải danh sách nhà:", error);
-      }
-    };
-    fetchHouses();
-  }, [currentUser]);
-
-  // 2. Tải hóa đơn
+  // 1. Tải hóa đơn
   useEffect(() => {
     const fetchBillsByMonth = async () => {
       setLoading(true);
       try {
         const userHouseIds = houses.map(h => h.id);
-        
-        // Firestore `in` operator supports max 30 items per query
-        // Chunk house IDs into groups of 30 for large portfolios
-        let allBills = [];
+        const chunks = [];
         for (let i = 0; i < userHouseIds.length; i += 30) {
-          const chunk = userHouseIds.slice(i, i + 30);
-          const q = query(
-            collection(db, "bills"),
-            where("houseId", "in", chunk),
-            where("thang", "==", parseInt(selectedMonth)),
-            where("nam", "==", parseInt(selectedYear))
-          );
-          const snapshot = await getDocs(q);
-          const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-          allBills = allBills.concat(data);
+          chunks.push(userHouseIds.slice(i, i + 30));
         }
+
+        const snapshots = await Promise.all(
+          chunks.map((chunk) =>
+            getDocs(
+              query(
+                collection(db, "bills"),
+                where("houseId", "in", chunk),
+                where("thang", "==", parseInt(selectedMonth)),
+                where("nam", "==", parseInt(selectedYear))
+              )
+            )
+          )
+        );
+
+        const allBills = snapshots.flatMap((snap) =>
+          snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        );
 
         setBills(allBills);
       } catch (error) {
@@ -136,12 +146,55 @@ function InvoiceManager() {
       }
     };
 
+    if (loadingHouses) return;
     if (selectedMonth && selectedYear && houses.length > 0) {
       fetchBillsByMonth();
     } else if (houses.length === 0) {
       setBills([]);
     }
-  }, [selectedMonth, selectedYear, houses]);
+  }, [selectedMonth, selectedYear, houses, loadingHouses]);
+
+  // 1b. Tải danh sách phòng (lấy tên khách + SĐT để gửi Zalo nhanh)
+  useEffect(() => {
+    const fetchRooms = async () => {
+      if (loadingHouses || houses.length === 0) {
+        setRoomsMap({});
+        return;
+      }
+      try {
+        const ids = houses.map(h => h.id);
+        const chunks = [];
+        for (let i = 0; i < ids.length; i += 30) chunks.push(ids.slice(i, i + 30));
+        const snaps = await Promise.all(
+          chunks.map(chunk => getDocs(query(collection(db, "rooms"), where("houseId", "in", chunk))))
+        );
+        const map = {};
+        snaps.forEach(snap => snap.docs.forEach(d => { map[d.id] = { id: d.id, ...d.data() }; }));
+        setRoomsMap(map);
+      } catch (error) {
+        console.error("Lỗi tải phòng:", error);
+      }
+    };
+    fetchRooms();
+  }, [houses, loadingHouses]);
+
+  // --- ĐỔI TRẠNG THÁI THANH TOÁN ---
+  const handleToggleStatus = async (bill) => {
+    if (togglingId) return;
+    const nextStatus = bill.status === "paid" ? "unpaid" : "paid";
+    const paidAt = nextStatus === "paid" ? Timestamp.now() : null;
+    setTogglingId(bill.id);
+    try {
+      await updateDoc(doc(db, "bills", bill.id), { status: nextStatus, paidAt });
+      setBills(prev => prev.map(b => (b.id === bill.id ? { ...b, status: nextStatus, paidAt } : b)));
+      toast.success(nextStatus === "paid" ? `Phòng ${bill.soPhong}: Đã thu tiền` : `Phòng ${bill.soPhong}: Chuyển về Chưa thu`);
+    } catch (error) {
+      console.error("Lỗi cập nhật trạng thái:", error);
+      toast.error("Không thể cập nhật trạng thái thanh toán.");
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   // 3. Lọc Client-side
   useEffect(() => {
@@ -166,6 +219,17 @@ function InvoiceManager() {
     setFilteredBills(Object.values(uniqueLatest));
   }, [selectedHouseId, bills]);
 
+  // Thống kê theo trạng thái (trên tập đã lọc theo nhà trọ)
+  const statusStats = useMemo(() => {
+    let total = 0, paid = 0, paidCount = 0;
+    filteredBills.forEach(b => {
+      const amount = Number(b.tongTien) || 0;
+      total += amount;
+      if (b.status === "paid") { paid += amount; paidCount += 1; }
+    });
+    return { total, paid, unpaid: total - paid, paidCount, unpaidCount: filteredBills.length - paidCount, count: filteredBills.length };
+  }, [filteredBills]);
+
   // --- SORTING ---
   const requestSort = (key) => {
     let direction = 'asc';
@@ -176,7 +240,11 @@ function InvoiceManager() {
   };
 
   const sortedBills = useMemo(() => {
-    let sortableItems = [...filteredBills];
+    let sortableItems = filteredBills.filter(b => {
+      if (statusFilter === "paid") return b.status === "paid";
+      if (statusFilter === "unpaid") return b.status !== "paid";
+      return true;
+    });
     if (sortConfig.key !== null) {
       sortableItems.sort((a, b) => {
         let aValue, bValue;
@@ -197,6 +265,10 @@ function InvoiceManager() {
             aValue = a.adjustmentAmount || 0;
             bValue = b.adjustmentAmount || 0;
             break;
+          case 'status':
+            aValue = a.status === "paid" ? 1 : 0;
+            bValue = b.status === "paid" ? 1 : 0;
+            break;
           default:
             aValue = a[sortConfig.key] || 0;
             bValue = b[sortConfig.key] || 0;
@@ -212,7 +284,7 @@ function InvoiceManager() {
       });
     }
     return sortableItems;
-  }, [filteredBills, sortConfig, houses]);
+  }, [filteredBills, sortConfig, houses, statusFilter]);
 
   const SortIcon = ({ column }) => {
     if (sortConfig.key !== column) return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-3.5 h-3.5 text-gray-300 ml-1"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 15 12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" /></svg>;
@@ -226,26 +298,44 @@ function InvoiceManager() {
   const exportToExcel = () => {
     const house = houses.find((h) => h.id === selectedHouseId);
     const houseNameStr = house ? house.tenNhaTro : "Tat_ca";
-    const data = sortedBills.map((b) => ({
-      "Ngày & Tháng": `${b.thang}/${b.nam}`,
-      "Nhà trọ": getHouseName(b.houseId),
-      "Phòng": b.soPhong,
-      "Tiền phòng": Number(b.tienPhong) || 0,
-      "Điện": Number(b.tienDien) || 0,
-      "Nước": Number(b.tienNuoc) || 0,
-      "Internet": Number(b.tienInternet) || 0,
-      "Điều chỉnh": Number(b.adjustmentAmount) || 0,
-      "Tổng cộng": Number(b.tongTien) || 0,
-      "Ghi chú": b.adjustmentNote || "",
-    }));
+    const data = sortedBills.map((b) => {
+      const dienCu = Number(b.chiSoDienCu) || 0;
+      const dienMoi = Number(b.chiSoDienMoi) || 0;
+      const nuocCu = Number(b.chiSoNuocCu) || 0;
+      const nuocMoi = Number(b.chiSoNuocMoi) || 0;
+      return {
+        "Ngày & Tháng": `${b.thang}/${b.nam}`,
+        "Nhà trọ": getHouseName(b.houseId),
+        "Phòng": b.soPhong,
+        "Tiền phòng": Number(b.tienPhong) || 0,
+        "Điện cũ": dienCu,
+        "Điện mới": dienMoi,
+        "Số điện (kWh)": Math.max(0, dienMoi - dienCu),
+        "Điện": Number(b.tienDien) || 0,
+        "Nước cũ": nuocCu,
+        "Nước mới": nuocMoi,
+        "Số nước (m³)": Math.max(0, nuocMoi - nuocCu),
+        "Nước": Number(b.tienNuoc) || 0,
+        "Tiền rác": Number(b.tienRac) || 0,
+        "Internet": Number(b.tienInternet) || 0,
+        "Điều chỉnh": Number(b.adjustmentAmount) || 0,
+        "Tổng cộng": Number(b.tongTien) || 0,
+        "Trạng thái": b.status === "paid" ? "Đã thu" : "Chưa thu",
+        "Ghi chú": b.adjustmentNote || "",
+      };
+    });
     const worksheet = XLSX.utils.json_to_sheet(data);
-    worksheet['!cols'] = [{ wch: 15 }, { wch: 20 }, { wch: 10 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 40 }];
+    worksheet['!cols'] = [
+      { wch: 14 }, { wch: 20 }, { wch: 10 }, { wch: 15 },
+      { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 15 },
+      { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 15 },
+      { wch: 14 }, { wch: 14 }, { wch: 15 }, { wch: 18 },
+      { wch: 14 }, { wch: 35 }
+    ];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Hóa đơn");
     XLSX.writeFile(workbook, `Hoa_don_${houseNameStr}_${selectedMonth}_${selectedYear}.xlsx`);
   };
-
-  const totalRevenue = sortedBills.reduce((sum, b) => sum + (b.tongTien || 0), 0);
 
   // --- STYLES ĐỒNG BỘ ---
   const thBase = "px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition select-none group whitespace-nowrap align-middle border-b";
@@ -264,22 +354,35 @@ function InvoiceManager() {
 
   return (
     <div className="section-card">
-      <div className="relative flex flex-col md:flex-row items-center justify-center mb-6">
+      <div className="flex justify-center mb-6">
         <h2 className="page-title border-none mb-0">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-primary inline-block mr-2">
             <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
           </svg>
           Quản lý hóa đơn
         </h2>
-
-        {/* Total Revenue Badge */}
-        {sortedBills.length > 0 && (
-          <div className="mt-4 md:mt-0 md:absolute md:right-0 bg-primary/5 border border-primary/20 px-4 py-2 rounded-lg flex flex-col items-center md:items-end">
-            <span className="text-xs text-primary font-bold uppercase">Tổng doanh thu tháng {selectedMonth}</span>
-            <span className="text-xl font-bold text-primary-dark">{formatCurrency(totalRevenue)}</span>
-          </div>
-        )}
       </div>
+
+      {/* Thống kê Tổng / Đã thu / Còn nợ */}
+      {filteredBills.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+            <p className="text-xs font-bold uppercase text-primary">Tổng doanh thu T{selectedMonth}/{selectedYear}</p>
+            <p className="text-2xl font-bold text-primary-dark tabular-nums mt-1">{formatCurrency(statusStats.total)} đ</p>
+            <p className="text-xs text-gray-500 mt-1">{statusStats.count} hóa đơn</p>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+            <p className="text-xs font-bold uppercase text-emerald-700">Đã thu</p>
+            <p className="text-2xl font-bold text-emerald-700 tabular-nums mt-1">{formatCurrency(statusStats.paid)} đ</p>
+            <p className="text-xs text-emerald-700/80 mt-1">{statusStats.paidCount} phòng đã đóng</p>
+          </div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <p className="text-xs font-bold uppercase text-amber-700">Còn phải thu (Công nợ)</p>
+            <p className="text-2xl font-bold text-amber-700 tabular-nums mt-1">{formatCurrency(statusStats.unpaid)} đ</p>
+            <p className="text-xs text-amber-700/80 mt-1">{statusStats.unpaidCount} phòng chưa đóng</p>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-4 items-end mb-6">
         <div className="form-group mb-0 w-full sm:w-auto min-w-[200px]">
@@ -317,6 +420,20 @@ function InvoiceManager() {
           </div>
         </div>
 
+        <div className="form-group mb-0 w-full sm:w-auto min-w-[160px]">
+          <label className="form-label" htmlFor="status-filter">Trạng thái</label>
+          <select
+            id="status-filter"
+            className="form-input"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="all">Tất cả ({statusStats.count})</option>
+            <option value="unpaid">Chưa thu ({statusStats.unpaidCount})</option>
+            <option value="paid">Đã thu ({statusStats.paidCount})</option>
+          </select>
+        </div>
+
         <div className="flex gap-2 pb-0.5 w-full sm:w-auto">
           <Button
             variant="success"
@@ -337,7 +454,7 @@ function InvoiceManager() {
         </div>
       </div>
 
-      {loading ? (
+      {loading || loadingHouses ? (
         <div className="py-4">
           <Skeleton.Table rows={6} cols={6} />
         </div>
@@ -365,6 +482,9 @@ function InvoiceManager() {
                   <th className={thRight} onClick={() => requestSort('tienNuoc')}>
                     <div className={divRight}>Nước <SortIcon column="tienNuoc" /></div>
                   </th>
+                  <th className={thRight} onClick={() => requestSort('tienRac')}>
+                    <div className={divRight}>Tiền rác <SortIcon column="tienRac" /></div>
+                  </th>
                   <th className={thRight} onClick={() => requestSort('tienInternet')}>
                     <div className={divRight}>Internet <SortIcon column="tienInternet" /></div>
                   </th>
@@ -373,6 +493,9 @@ function InvoiceManager() {
                   </th>
                   <th className={thRight} onClick={() => requestSort('tongTien')}>
                     <div className={divRight}>Tổng cộng <SortIcon column="tongTien" /></div>
+                  </th>
+                  <th className={thCenter} onClick={() => requestSort('status')}>
+                    <div className={divCenter}>Trạng thái <SortIcon column="status" /></div>
                   </th>
                   <th className="px-4 py-4 w-14"></th>
                 </tr>
@@ -393,6 +516,7 @@ function InvoiceManager() {
                     <td className={tdRight}>{formatCurrency(bill.tienPhong)}</td>
                     <td className={tdRight}>{formatCurrency(bill.tienDien)}</td>
                     <td className={tdRight}>{formatCurrency(bill.tienNuoc)}</td>
+                    <td className={tdRight}>{formatCurrency(bill.tienRac)}</td>
                     <td className={tdRight}>{formatCurrency(bill.tienInternet)}</td>
 
                     {/* UI CỘT ĐIỀU CHỈNH MỚI */}
@@ -410,7 +534,22 @@ function InvoiceManager() {
                     </td>
 
                     <td className={tdRight}>
-                      <span className="font-bold text-primary-dark text-base">{formatCurrency(bill.tongTien)}</span>
+                      <span className="font-bold text-primary-dark text-base tabular-nums">{formatCurrency(bill.tongTien)}</span>
+                    </td>
+                    <td className={tdCenter}>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatus(bill)}
+                        disabled={togglingId === bill.id}
+                        aria-label={`Đổi trạng thái thanh toán phòng ${bill.soPhong}`}
+                        title={bill.status === "paid" ? "Bấm để chuyển về Chưa thu" : "Bấm để đánh dấu Đã thu"}
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold border transition disabled:opacity-50 ${bill.status === "paid"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                          : "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"}`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${bill.status === "paid" ? "bg-emerald-500" : "bg-amber-500"}`} />
+                        {bill.status === "paid" ? "Đã thu" : "Chưa thu"}
+                      </button>
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-center">
                       <div className="flex items-center justify-center gap-1">
@@ -431,6 +570,20 @@ function InvoiceManager() {
                           houseDetails={getHouseDetails(bill.houseId)}
                           billingInfo={billingInfo}
                         />
+
+                        {/* Nút gửi Zalo nhanh */}
+                        {getZaloLink(roomsMap[bill.roomId]?.soDienThoai || bill.soDienThoai) && (
+                          <a
+                            href={getZaloLink(roomsMap[bill.roomId]?.soDienThoai || bill.soDienThoai)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn-icon-hover text-sky-600 hover:text-sky-700 hover:bg-sky-50 font-bold text-[11px]"
+                            title={`Gửi Zalo cho ${roomsMap[bill.roomId]?.tenKhach || "khách"} (${roomsMap[bill.roomId]?.soDienThoai || bill.soDienThoai})`}
+                            aria-label={`Mở Zalo phòng ${bill.soPhong}`}
+                          >
+                            Zalo
+                          </a>
+                        )}
 
                         {/* Nút Xóa hóa đơn */}
                         <button
@@ -455,7 +608,11 @@ function InvoiceManager() {
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor" className="w-12 h-12 text-gray-300 mx-auto mb-4">
             <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
           </svg>
-          <p className="text-gray-500">Không có hóa đơn nào cho tháng {selectedMonth}/{selectedYear}.</p>
+          <p className="text-gray-500">
+            {filteredBills.length > 0
+              ? "Không có hóa đơn nào khớp bộ lọc trạng thái."
+              : `Không có hóa đơn nào cho tháng ${selectedMonth}/${selectedYear}.`}
+          </p>
         </div>
       )}
       {/* Modal Preview */}

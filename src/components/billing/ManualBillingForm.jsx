@@ -1,6 +1,7 @@
 import React from "react";
 import { formatCurrency } from "../../utils/formatters";
 import Input from "../ui/Input";
+import CurrencyInput from "../ui/CurrencyInput";
 import Button from "../ui/Button";
 
 /**
@@ -10,8 +11,11 @@ import Button from "../ui/Button";
 function ManualBillingForm({
   rooms,
   selectedRoom,
-  setSelectedRoom,
-  resetManualForm,
+  onSelectRoom,
+  existingBillsMap = {},
+  isEditingExisting = false,
+  thang,
+  nam,
   chiSoDienCuMoi,
   setChiSoDienCuMoi,
   chiSoNuocCuMoi,
@@ -26,33 +30,40 @@ function ManualBillingForm({
   setAdjustmentNote,
   adjustmentAmountFormatted,
   handleFormattedInputChange,
-  adjustmentAmount,
-  onFormatBlur,
   onCalculate,
 }) {
+  const billedCount = rooms.filter((r) => existingBillsMap[r.id]).length;
+
   return (
     <div className="animate-fade-in">
+      <p className="text-sm font-medium text-primary-dark mb-3">
+        Đã chốt {billedCount}/{rooms.length} phòng trong tháng {thang}/{nam}
+      </p>
       <div className="form-group mb-6">
-        <label className="form-label">Chọn phòng cần tính</label>
+        <label className="form-label" htmlFor="manual-room-select">Chọn phòng cần tính</label>
         <select
+          id="manual-room-select"
           className="form-input max-w-md"
           value={selectedRoom?.id || ""}
           onChange={(e) => {
             const room = rooms.find((r) => r.id === e.target.value);
-            resetManualForm();
-            setSelectedRoom(room);
-            setChiSoDienCuMoi(room?.chiSoDienCu ?? "");
-            setChiSoNuocCuMoi(room?.chiSoNuocCu ?? "");
+            onSelectRoom(room);
           }}
         >
           <option value="">-- Chọn phòng --</option>
           {rooms.map((room) => (
             <option key={room.id} value={room.id}>
-              Phòng {room.soPhong} (Cũ: {room.chiSoDienCu} - {room.chiSoNuocCu})
+              {existingBillsMap[room.id] ? "✓ Đã tính" : "• Chưa tính"} — Phòng {room.soPhong} (Cũ: {room.chiSoDienCu} - {room.chiSoNuocCu})
             </option>
           ))}
         </select>
       </div>
+
+      {selectedRoom && isEditingExisting && (
+        <div className="mb-4 px-4 py-2.5 rounded-lg bg-blue-50 border border-blue-200 text-sm text-blue-800">
+          <b>Đã có hóa đơn tháng này (Chế độ cập nhật).</b> Dữ liệu cũ đã được nạp lại, lưu sẽ ghi đè hóa đơn hiện có.
+        </div>
+      )}
 
       {selectedRoom && (
         <div className="bg-white rounded-lg">
@@ -81,8 +92,8 @@ function ManualBillingForm({
             </div>
             {hasAdjustment && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in">
-                <Input placeholder="Lý do" value={adjustmentNote} onChange={(e) => setAdjustmentNote(e.target.value)} />
-                <Input placeholder="Số tiền" value={adjustmentAmountFormatted} onChange={(e) => handleFormattedInputChange(e.target.value)} onBlur={onFormatBlur} />
+                <Input placeholder="Lý do (VD: Giảm tiền phòng, Phụ thu...)" value={adjustmentNote} onChange={(e) => setAdjustmentNote(e.target.value)} />
+                <CurrencyInput allowNegative placeholder="Số tiền (VD: -200,000 hoặc 50,000)" value={adjustmentAmountFormatted} onChange={(e) => handleFormattedInputChange(e.target.value)} />
               </div>
             )}
           </div>

@@ -42,24 +42,49 @@ const compressImageToBase64 = (file, maxWidth = 800, maxHeight = 800, quality = 
 };
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
+import ConfirmModal from "../components/ui/ConfirmModal";
+import { useConfirm } from "../hooks/useConfirm";
+import { VIETQR_BANKS, resolveBankBin, generateVietQrUrl } from "../utils/vietqr";
 
 function Profile() {
   const { currentUser, updateUserProfile, updateUserPassword } = useAuth();
+  const { confirmState, showConfirm, hideConfirm } = useConfirm();
   const [displayName, setDisplayName] = useState(currentUser?.displayName || "");
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState(currentUser?.photoURL || "");
   const [loading, setLoading] = useState(false);
 
   // Bank Info State
+  const [bankBin, setBankBin] = useState("");
   const [bankName, setBankName] = useState("");
   const [bankAccount, setBankAccount] = useState("");
   const [bankHolder, setBankHolder] = useState("");
   const [qrCodeUrl, setQrCodeUrl] = useState("");
   const [qrFile, setQrFile] = useState(null);
+  const [qrPreviewUrl, setQrPreviewUrl] = useState("");
 
   // Refs cho mật khẩu
   const passwordRef = useRef();
   const passwordConfirmRef = useRef();
+
+  // Quản lý ObjectURL cho Avatar để tránh rò rỉ bộ nhớ
+  useEffect(() => {
+    if (!avatarFile) return;
+    const objectUrl = URL.createObjectURL(avatarFile);
+    setAvatarPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [avatarFile]);
+
+  // Quản lý ObjectURL cho QR Code để tránh rò rỉ bộ nhớ
+  useEffect(() => {
+    if (!qrFile) {
+      setQrPreviewUrl("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(qrFile);
+    setQrPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [qrFile]);
 
   // Load Data từ Firestore khi mount
   useEffect(() => {
@@ -69,15 +94,23 @@ function Profile() {
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
           const data = docSnap.data();
-          setBankName(data.bankName || "");
+          setDisplayName(data.displayName || currentUser.displayName || "");
+          if (!avatarFile) {
+            setAvatarPreviewUrl(data.photoURL || currentUser.photoURL || "");
+          }
+          const loadedBankName = data.bankName || "";
+          const loadedBankBin = data.bankBin || resolveBankBin("", loadedBankName);
+          setBankBin(loadedBankBin);
+          setBankName(loadedBankName);
           setBankAccount(data.bankAccount || "");
           setBankHolder(data.bankHolder || "");
           setQrCodeUrl(data.qrCodeUrl || "");
         }
       }
-    }
+    };
     fetchUserData();
-  }, [currentUser]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.uid]);
 
   // Xử lý cập nhật thông tin cá nhân (Tên + Avatar)
   const handleUpdateProfile = async (e) => {
@@ -93,7 +126,11 @@ function Profile() {
         newPhotoUrl = await compressImageToBase64(avatarFile, 400, 400, 0.7);
       }
 
-      await updateUserProfile(currentUser, { displayName, photoURL: newPhotoUrl });
+      await updateUserProfile(currentUser, {
+        displayName: displayName.trim(),
+        photoURL: newPhotoUrl,
+      });
+      setAvatarPreviewUrl(newPhotoUrl);
       setAvatarFile(null); // Reset file
       toast.success("Cập nhật thông tin thành công!");
     } catch (error) {
@@ -121,14 +158,18 @@ function Profile() {
         newQrUrl = await compressImageToBase64(qrFile, 800, 800, 0.8);
       }
 
-      // 2. Lưu link ảnh vào Firestore
+      // 2. Lưu thông tin ngân hàng (VietQR) + link ảnh QR tĩnh vào Firestore
+      const selectedBank = VIETQR_BANKS.find(b => b.bin === bankBin);
+      const finalBankName = selectedBank ? selectedBank.shortName : bankName.trim();
       const userRef = doc(db, "users", currentUser.uid);
       await setDoc(userRef, {
-        bankName,
-        bankAccount,
-        bankHolder,
+        bankBin: bankBin || "",
+        bankName: finalBankName,
+        bankAccount: bankAccount.replace(/\s+/g, "").trim(),
+        bankHolder: bankHolder.trim().toUpperCase(),
         qrCodeUrl: newQrUrl
       }, { merge: true });
+      setBankName(finalBankName);
 
       setQrCodeUrl(newQrUrl);
       setQrFile(null); // Reset file input
@@ -143,34 +184,51 @@ function Profile() {
   }
 
   // Xử lý Xóa thông tin Billing
-  const handleDeleteBillingInfo = async () => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa toàn bộ thông tin thanh toán (Ngân hàng & QR Code)?")) return;
+  const handleDeleteBillingInfo = () => {
+    showConfirm({
+      title: "Xóa thông tin thanh toán",
+      message: "Bạn có chắc chắn muốn xóa toàn bộ thông tin thanh toán (Ngân hàng & QR Code)?",
+      confirmText: "Xóa thông tin",
+      variant: "danger",
+      onConfirm: async () => {
+        hideConfirm();
+        try {
+          setLoading(true);
 
-    try {
-      setLoading(true);
+          const userRef = doc(db, "users", currentUser.uid);
+          await setDoc(userRef, {
+            bankBin: "",
+            bankName: "",
+            bankAccount: "",
+            bankHolder: "",
+            qrCodeUrl: ""
+          }, { merge: true });
 
-      const userRef = doc(db, "users", currentUser.uid);
-      await setDoc(userRef, {
-        bankName: "",
-        bankAccount: "",
-        bankHolder: "",
-        qrCodeUrl: ""
-      }, { merge: true });
+          setBankBin("");
+          setBankName("");
+          setBankAccount("");
+          setBankHolder("");
+          setQrCodeUrl("");
+          setQrFile(null);
 
-      setBankName("");
-      setBankAccount("");
-      setBankHolder("");
-      setQrCodeUrl("");
-      setQrFile(null);
-
-      toast.success("Đã xóa thông tin thanh toán!");
-    } catch (error) {
-      console.error("Lỗi xóa:", error);
-      toast.error("Có lỗi xảy ra khi xóa.");
-    } finally {
-      setLoading(false);
-    }
+          toast.success("Đã xóa thông tin thanh toán!");
+        } catch (error) {
+          console.error("Lỗi xóa:", error);
+          toast.error("Có lỗi xảy ra khi xóa.");
+        } finally {
+          setLoading(false);
+        }
+      }
+    });
   };
+
+  // Mã VietQR mẫu (không kèm số tiền) để người dùng kiểm tra cấu hình
+  const dynamicQrPreview = generateVietQrUrl({
+    bankBin,
+    bankAccount,
+    bankHolder,
+    addInfo: "InnHand test",
+  });
 
   // Xử lý đổi mật khẩu
   const handleChangePassword = async (e) => {
@@ -238,11 +296,6 @@ function Profile() {
                         <input type="file" accept="image/*" className="hidden" onChange={(e) => {
                             if (e.target.files[0]) {
                               setAvatarFile(e.target.files[0]);
-                              // Revoke previous object URL to prevent memory leak
-                              if (avatarPreviewUrl && avatarPreviewUrl.startsWith('blob:')) {
-                                URL.revokeObjectURL(avatarPreviewUrl);
-                              }
-                              setAvatarPreviewUrl(URL.createObjectURL(e.target.files[0]));
                             }
                         }} />
                     </label>
@@ -285,20 +338,52 @@ function Profile() {
               {/* Form Ngân hàng */}
               <div className="space-y-5">
                 <h6 className="font-bold text-gray-700 uppercase text-xs tracking-wider border-b pb-1">Thông tin ngân hàng</h6>
-                <Input label="Tên Ngân hàng" value={bankName} onChange={e => setBankName(e.target.value)} placeholder="VD: Vietcombank, TPBank..." className="max-w-md" />
+                <div className="form-group">
+                  <label className="form-label" htmlFor="bank-select">Ngân hàng (chuẩn VietQR)</label>
+                  <select
+                    id="bank-select"
+                    className="form-input max-w-md"
+                    value={bankBin}
+                    onChange={e => {
+                      const bin = e.target.value;
+                      setBankBin(bin);
+                      const bank = VIETQR_BANKS.find(b => b.bin === bin);
+                      if (bank) setBankName(bank.shortName);
+                    }}
+                  >
+                    <option value="">-- Chọn ngân hàng --</option>
+                    {VIETQR_BANKS.map(b => (
+                      <option key={b.bin} value={b.bin}>{b.shortName} ({b.code}) — {b.name}</option>
+                    ))}
+                  </select>
+                  {!bankBin && bankName && (
+                    <p className="text-[11px] text-amber-600 mt-1">Ngân hàng cũ "{bankName}" chưa khớp danh sách VietQR. Hãy chọn lại để bật mã QR động.</p>
+                  )}
+                </div>
                 <Input label="Số tài khoản" value={bankAccount} onChange={e => setBankAccount(e.target.value)} placeholder="VD: 0123xxx..." className="max-w-md" />
-                <Input label="Chủ tài khoản" value={bankHolder} onChange={e => setBankHolder(e.target.value)} placeholder="VD: NGUYEN VAN A" className="max-w-md" />
+                <Input label="Chủ tài khoản" value={bankHolder} onChange={e => setBankHolder(e.target.value.toUpperCase())} placeholder="VD: NGUYEN VAN A" className="max-w-md" />
+
+                {dynamicQrPreview ? (
+                  <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center gap-3">
+                    <img src={dynamicQrPreview} alt="VietQR mẫu" className="w-20 h-20 object-contain bg-white rounded border" />
+                    <p className="text-xs text-emerald-800">
+                      <b>VietQR động đã bật.</b> Mỗi hóa đơn sẽ tự sinh mã QR chứa đúng số tiền và nội dung chuyển khoản (VD: <code>P101 T11/2026</code>).
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-500">Chọn ngân hàng và nhập số tài khoản để bật mã VietQR động trên hóa đơn.</p>
+                )}
               </div>
 
               {/* QR Code Upload */}
               <div className="space-y-5">
-                <h6 className="font-bold text-gray-700 uppercase text-xs tracking-wider border-b pb-1">Mã QR Thanh toán</h6>
+                <h6 className="font-bold text-gray-700 uppercase text-xs tracking-wider border-b pb-1">Ảnh QR tĩnh (dự phòng)</h6>
 
                 <div className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-300 rounded-lg hover:bg-gray-50 transition bg-gray-50">
-                  {qrCodeUrl || qrFile ? (
+                  {qrCodeUrl || qrPreviewUrl ? (
                     <div className="relative group">
                       <img
-                        src={qrFile ? URL.createObjectURL(qrFile) : qrCodeUrl}
+                        src={qrPreviewUrl || qrCodeUrl}
                         alt="QR Preview"
                         className="w-40 h-40 object-contain mx-auto border bg-white p-2 rounded shadow-sm"
                       />
@@ -319,7 +404,7 @@ function Profile() {
                 </div>
 
                 <p className="text-[11px] text-gray-400 italic text-center mt-2">
-                  *Lưu ý: Ảnh dung lượng dưới 2MB
+                  *Chỉ dùng khi chưa cấu hình VietQR động. Ảnh dung lượng dưới 5MB
                 </p>
               </div>
             </div>
@@ -332,7 +417,7 @@ function Profile() {
                 {loading ? "Đang lưu..." : "Lưu Cấu Hình"}
               </Button>
 
-              {(qrCodeUrl) && (
+              {(qrCodeUrl || qrFile || bankBin || bankName || bankAccount || bankHolder) && (
                 <Button
                   onClick={handleDeleteBillingInfo}
                   disabled={loading}
@@ -345,6 +430,7 @@ function Profile() {
           </div>
         </div>
       </div>
+      <ConfirmModal {...confirmState} onCancel={hideConfirm} />
     </div>
   );
 }

@@ -1,178 +1,399 @@
-# 🔍 InnHand — Implementation Plan & Progress Tracker
+# 🏠 InnHand — Báo Cáo Phân Tích Toàn Diện & Kế Hoạch Triển Khai (Implementation Plan)
 
-> Scanned **30+ source files** across all pages, components, utils, context, routes, and config.
-
----
-
-## 🔴 P0 — Critical Fixes (In Progress)
-
-### 1. 🚨 Firebase Credentials Leaked in README
-**Status:** ⏸️ DEFERRED (User decision: under development, ignore for now)
-
-**File:** [README.md](file:///c:/Users/nguye/Downloads/InnHand/README.md#L118-L125)
-
-Real Firebase API keys are committed in the README. When going to production, remove these and rotate keys.
+> **Dự án:** InnHand — Hệ thống Quản lý Nhà trọ & Tính tiền Điện Nước  
+> **Tech Stack hiện tại:** React 19, Vite 6, Tailwind CSS v4, Firebase v11 (Auth + Firestore + Hosting), Vitest 4  
+> **Mục tiêu tài liệu:** Phân tích chuyên sâu toàn bộ mã nguồn hiện tại, chỉ rõ các lỗi (bugs) cần sửa, lỗ hổng bảo mật, vấn đề kiến trúc/hiệu năng, đánh giá & định hướng thiết kế lại giao diện (UI/UX Redesign), đề xuất tính năng thực tế cần bổ sung và lộ trình triển khai chi tiết từng giai đoạn.
 
 ---
 
-### 2. 🚨 Firestore Security Rules
-**Status:** ✅ DONE — Rules file created, **⚠️ PENDING DEPLOYMENT**
+## Mục Lục
 
-**What was done:**
-- Created [firestore.rules](file:///c:/Users/nguye/Downloads/InnHand/firestore.rules) with comprehensive security rules:
-  - `/users/{userId}` — Users can only read/write their own profile; admins can manage all
-  - `/boarding_houses/{houseId}` — Only the `ownerId` can read/write
-  - `/rooms/{roomId}` — Access verified against parent boarding house ownership
-  - `/bills/{billId}` — Access verified against parent boarding house ownership
-  - Default deny for all other collections
-- Created [firebase.json](file:///c:/Users/nguye/Downloads/InnHand/firebase.json) config
-
-**⚠️ Manual step required — Deploy the rules:**
-```bash
-npm install -g firebase-tools    # If not installed
-firebase login                   # Authenticate
-firebase use nha-tro-ae3cb       # Select your project
-firebase deploy --only firestore:rules
-```
-
-> [!IMPORTANT]
-> The rules file is created but NOT deployed yet. Rules only take effect after running the deploy command above.
+1. [Tổng Quan Đánh Giá Hiện Trạng Dự Án](#1-tổng-quan-đánh-giá-hiện-trạng-dự-án)
+2. [Danh Sách Lỗi Cần Sửa Ngay (Bugs & Security Vulnerabilities)](#2-danh-sách-lỗi-cần-sửa-ngay-bugs--security-vulnerabilities)
+3. [Những Điểm Cần Cải Thiện Về Kỹ Thuật & Kiến Trúc](#3-những-điểm-cần-cải-thiện-về-kỹ-thuật--kiến-trúc)
+4. [Đánh Giá Giao Diện & Kế Hoạch Thiết Kế Lại (UI/UX Redesign)](#4-đánh-giá-giao-diện--kế-hoạch-thiết-kế-lại-uiux-redesign)
+5. [Tính Năng Cần Thêm (Product Roadmap)](#5-tính-năng-cần-thêm-product-roadmap)
+6. [Lộ Trình Triển Khai Chi Tiết (Phased Implementation Plan)](#6-lộ-trình-triển-khai-chi-tiết-phased-implementation-plan)
+7. [Kế Hoạch Kiểm Thử & Nghiệm Thu (Verification Plan)](#7-kế-hoạch-kiểm-thử--nghiệm-thu-verification-plan)
 
 ---
 
-### 3. 🚨 `Object.assign(user, data)` Mutates Firebase Auth Object
-**Status:** ✅ DONE
+## 1. Tổng Quan Đánh Giá Hiện Trạng Dự Án
 
-**File:** [AuthContext.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/context/AuthContext.jsx#L59-L65)
+### Điểm mạnh hiện có
+- **Luồng nghiệp vụ cốt lõi rõ ràng:** Đã xây dựng được chu trình từ Tạo nhà trọ $\rightarrow$ Quản lý phòng $\rightarrow$ Tính tiền (Nhập tay & Excel) $\rightarrow$ Xuất hóa đơn ảnh PNG / ZIP / Excel.
+- **Tổ chức mã nguồn bước đầu tốt:** Đã tách riêng `billingLogic.js` (có unit test với Vitest), `chunkedBatch.js` (xử lý giới hạn 500 operations của Firestore), `ErrorBoundary.jsx`, `Skeleton.jsx`, và bước đầu tách sub-components trong `components/billing/` và `components/manage/`.
+- **Giải pháp thực dụng:** Xử lý xuất hóa đơn ra ảnh PNG/Clipboard (`html-to-image`) phục vụ nhu cầu gửi Zalo cho khách thuê.
 
-**What was changed:**
-```diff
-- // Merge additional info like bank, qrCodeUrl if present
-- Object.assign(user, data);
-+ // Extract only safe custom fields from Firestore (never overwrite Firebase Auth internals)
-+ var { uid: _uid, email: _email, role: _role, ...safeUserData } = data;
-+ Object.assign(user, safeUserData);
-```
-
-**Why:** Previously, `Object.assign(user, data)` would blindly copy ALL Firestore fields (including `uid`, `email`, `createdAt`) onto the Firebase Auth user object, potentially overwriting critical internal properties like access tokens. Now we destructure out the dangerous fields (`uid`, `email`, `role`) and only merge safe custom data like `bankName`, `bankAccount`, `qrCodeUrl`, etc.
-
----
-
-### 4. 🚨 Admin Dashboard Fetches ALL Users Without Server-Side Auth
-**Status:** ✅ COVERED by Firestore Rules (#2 above)
-
-The [firestore.rules](file:///c:/Users/nguye/Downloads/InnHand/firestore.rules) now enforces that only users with `role == "admin"` in Firestore can read the full `/users` collection. Non-admin users will get a permission denied error from Firestore, regardless of client-side code.
+### Các vấn đề trọng tâm cần giải quyết
+Qua rà soát toàn bộ mã nguồn (`src/`, `firestore.rules`, cấu hình build/lint), dự án đang tồn tại:
+- **3 lỗi ESLint (trong đó có 1 lỗi làm sập trang `CreateBoardingHouse` ngay khi chạy)** và **1 cảnh báo React Hook**.
+- **1 lỗ hổng bảo mật nghiêm trọng (Critical)** trong `firestore.rules` cho phép bất kỳ người dùng nào tự nâng quyền thành `admin`.
+- **Nhiều lỗi logic & dữ liệu** trong quản lý hồ sơ (`Profile`), cập nhật phòng (`ManageBoardingHouse`), xóa/tính lại hóa đơn (`BillingCalculator`, `InvoiceManager`), và xuất báo cáo Excel.
+- **Giao diện (UI/UX) thiếu tính đồng nhất**, nhiều hiệu ứng CSS bị hỏng do xung đột cấu hình Tailwind v3/v4, trải nghiệm chọn phòng bằng dropdown bất tiện khi quản lý nhiều phòng.
+- **Thiếu các tính năng cốt lõi của phần mềm quản lý nhà trọ thực tế** như: theo dõi trạng thái thanh toán (Đã thu / Chưa thu / Công nợ), mã VietQR động tự điền số tiền, bảng nhập nhanh chỉ số trực tiếp trên web.
 
 ---
 
-### 5. 🔴 `writeBatch` Has a 500 Document Limit
-**Status:** ✅ DONE
+## 2. Danh Sách Lỗi Cần Sửa Ngay (Bugs & Security Vulnerabilities)
 
-**Files changed:**
-- [NEW] [chunkedBatch.js](file:///c:/Users/nguye/Downloads/InnHand/src/utils/chunkedBatch.js) — Utility that auto-chunks operations into groups of 499
-- [MODIFIED] [BillingCalculator.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/pages/BillingCalculator.jsx) — `saveBulkData` now uses `createChunkedBatch()`
-- [MODIFIED] [ManageBoardingHouse.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/pages/ManageBoardingHouse.jsx) — `handleDeleteHouse` + `handleDeleteSingleRoom` now use `createChunkedBatch()`
+### 🔴 Mức độ Nghiêm trọng (P0 — Crashing & Security)
 
-**What was done:** Created a `createChunkedBatch()` utility with the same API as `writeBatch` (`.set()`, `.update()`, `.delete()`, `.commit()`) but automatically splits operations into chunks of 499 before committing. All three batch-heavy functions now use it.
+#### Bug #1: Sập trang Tạo Nhà Trọ khi nhập số lượng phòng (`ReferenceError: formatCurrency is not defined`)
+- **Vị trí:** `src/pages/CreateBoardingHouse.jsx` (Dòng 5 & Dòng 304)
+- **Nguyên nhân:** Dòng 5 chỉ import `{ unformatCurrency } from "../utils/formatters"`, nhưng dòng 304 lại gọi `value={formatCurrency(phong.gia)}` khi render danh sách phòng.
+- **Hậu quả:** Ngay khi người dùng nhập số lượng phòng $> 0$, ứng dụng văng lỗi `ReferenceError` và sập vào màn hình `ErrorBoundary`.
+- **Cách sửa:** Import đầy đủ `{ formatCurrency, unformatCurrency } from "../utils/formatters"`.
 
----
+#### Bug #2: Lỗ hổng leo thang đặc quyền (Privilege Escalation) trong `firestore.rules`
+- **Vị trí:** `firestore.rules` (Dòng 30–43)
+- **Nguyên nhân:**
+  ```javascript
+  match /users/{userId} {
+    allow read, write: if isOwner(userId);
+    ...
+  }
+  ```
+  Quyền `write` bao gồm cả `create`, `update`, `delete` và không hề kiểm tra trường `role`. Bất kỳ user nào đã đăng nhập đều có thể mở Console trình duyệt và chạy `setDoc(doc(db, "users", uid), { role: "admin" }, { merge: true })` để tự biến mình thành Quản trị viên toàn hệ thống.
+- **Cách sửa:** Tách rõ quyền `read`, `create`, `update`, `delete` trên `/users/{userId}`:
+  ```javascript
+  match /users/{userId} {
+    allow read: if isOwner(userId) || isAdmin();
+    allow create: if isOwner(userId)
+      && request.resource.data.role == "user"
+      && request.resource.data.uid == userId;
+    allow update: if (isOwner(userId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']))
+      || isAdmin();
+    allow delete: if isAdmin();
+  }
+  ```
 
-## 📊 P0 Summary
-
-| # | Issue | Status |
-|---|-------|--------|
-| 1 | Firebase credentials in README | ⏸️ Deferred (user decision) |
-| 2 | Firestore Security Rules | ✅ Created, ⚠️ needs `firebase deploy` |
-| 3 | `Object.assign` mutation bug | ✅ Fixed |
-| 4 | Admin dashboard unprotected | ✅ Covered by rules |
-| 5 | writeBatch 500 limit | ✅ Fixed (chunkedBatch utility) |
-
----
-
-## 🟡 P1 — Important Fixes
-
-| # | Issue | Status |
-|---|-------|--------|
-| 6 | Standardize `Date` vs `Timestamp` | ✅ Done — `new Date()` → `Timestamp.now()` in BillingCalculator |
-| 7 | InvoiceManager bills server-side filter | ✅ Done — uses `where("houseId", "in", ...)` with 30-ID chunking |
-| 8 | Room 13 naming logic | ✅ Done — skips 13, renumbers subsequent rooms properly |
-| 9 | Use `CurrencyInput` in CreateBoardingHouse | ✅ Done — 4 raw inputs replaced with `<CurrencyInput>` |
-| 10 | Add `ownerId` to bills | ✅ Done — added to both manual + bulk save payloads |
-| 11 | Duplicate comment in App.jsx | ✅ Done |
-| 12 | Memory leak `URL.createObjectURL` | ✅ Done — revokes previous URL before creating new |
-| 13 | 404 catch-all route | ✅ Done — `<Route path="*">` redirects to home |
-| 14 | Add bill payment status (Paid/Unpaid) | ❌ TODO (deferred by user) |
-| 15 | Fix batch 500-doc limit | ✅ Already done in P0 #5 |
-
----
-
-## 🟠 P2 — Architecture & Features
-
-| # | Issue | Status |
-|---|-------|--------|
-| 16 | Refactor BillingCalculator (677 lines) | ✅ Done — 681 → ~340 lines, extracted ManualBillingForm + BillPreviewCard + ExcelBillingSection |
-| 17 | Create `useHouses()` custom hook | ✅ Done — [useHouses.js](file:///c:/Users/nguye/Downloads/InnHand/src/hooks/useHouses.js) |
-| 18 | Build tenant management UI | ✅ Done — Added to [RoomForm.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/components/manage/RoomForm.jsx) |
-| 19 | Add dashboard/overview page | ✅ Done — [Dashboard.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/pages/Dashboard.jsx) at `/dashboard` |
-| 20 | Replace `window.confirm()` with custom modal | ✅ Done — [ConfirmModal.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/components/ui/ConfirmModal.jsx) + [useConfirm.js](file:///c:/Users/nguye/Downloads/InnHand/src/hooks/useConfirm.js) |
-| 21 | Add invoice delete functionality | ✅ Done — Delete button + confirm modal in InvoiceManager |
+#### Bug #3: Lỗi cập nhật Avatar & mất Tên hiển thị sau khi F5 (`Profile.jsx` & `AuthContext.jsx`)
+- **Vị trí:** `src/pages/Profile.jsx` (Dòng 83–105), `src/context/AuthContext.jsx` (Dòng 60–78), `src/pages/Register.jsx` (Dòng 38–44)
+- **Nguyên nhân:**
+  1. `Profile.jsx` nén ảnh đại diện thành chuỗi Base64 (dài ~20.000–50.000 ký tự) rồi truyền vào `updateProfile(currentUser, { displayName, photoURL: newPhotoUrl })` của Firebase Auth. Tuy nhiên, Firebase Auth giới hạn cứng `photoURL` tối đa **2048 ký tự**, dẫn đến lỗi `FirebaseError: Auth/invalid-profile-attribute: Photo URL too long`.
+  2. `handleUpdateProfile` chỉ gọi `updateProfile` của Firebase Auth mà **không lưu `displayName` và `photoURL` vào collection `users` trong Firestore**.
+  3. Khi đăng ký ở `Register.jsx`, tài liệu Firestore `users/{uid}` được tạo với `displayName: ""`. Khi tải lại trang (F5), `AuthContext.jsx` đọc `data` từ Firestore (có `displayName: ""`) và chạy `Object.assign(user, safeUserData)`, **ghi đè mất `displayName` thật trong Firebase Auth về chuỗi rỗng `""`**!
+- **Cách sửa:**
+  - Lưu `displayName` và `photoURL` (Base64 đã nén nhỏ) vào tài liệu `users/{uid}` trên Firestore bằng `setDoc(..., { merge: true })`.
+  - Khi gọi `updateProfile` của Firebase Auth, chỉ cập nhật `displayName` (không truyền chuỗi Base64 vào `photoURL` của Auth).
+  - Trong `AuthContext.jsx`, không mutate trực tiếp đối tượng `User` của Firebase bằng `Object.assign` và không spread `{ ...user }` làm mất prototype của Firebase User; lưu thông tin profile mở rộng (`role`, `displayName`, `photoURL`, `bankInfo`) một cách an toàn và đồng bộ state khi cập nhật.
 
 ---
 
-## P3 -- Polish & UX
+### 🟠 Mức độ Cao (P1 — Lỗi Logic Nghiệp Vụ & Sai Lệch Dữ Liệu)
 
-| # | Issue | Status |
-|---|-------|--------|
-| 22 | Fix mobile nav on public pages | Done -- Added hamburger menu + mobile dropdown in [Navigation.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/components/layout/Navigation.jsx) |
-| 23 | Add Error Boundary | Done -- [ErrorBoundary.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/components/ui/ErrorBoundary.jsx) wrapping App |
-| 24 | Update footer year to dynamic | Done -- `new Date().getFullYear()` in [LandingPage.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/pages/LandingPage.jsx) |
-| 25 | Add SEO meta tags | Done -- description, keywords, OG tags, theme-color in [index.html](file:///c:/Users/nguye/Downloads/InnHand/index.html) |
-| 26 | Navigation profile link in sidebar | Done -- Already had "Cai dat" link in sidebar footer |
+#### Bug #4: Thiếu cột `Tiền rác` trong Bảng Quản lý Hóa đơn & File Xuất Excel
+- **Vị trí:** `src/pages/InvoiceManager.jsx` (Dòng 226–246 & Dòng 347–450), `src/pages/Dashboard.jsx` (Dòng 244–270)
+- **Nguyên nhân:** Hàm `exportToExcel` và bảng danh sách hóa đơn xuất các cột: `Tiền phòng`, `Điện`, `Nước`, `Internet`, `Điều chỉnh`, `Tổng cộng` nhưng **bỏ quên `Tiền rác` (`tienRac`)**.
+- **Hậu quả:** Tổng các cột thành phần trên bảng web và trong file Excel không khớp với cột `Tổng cộng`, gây hiểu nhầm cho chủ trọ và khách thuê khi đối chiếu sổ sách.
+- **Cách sửa:** Bổ sung cột `Tiền rác` (hoặc gộp rõ `Dịch vụ (Rác + Net)` trên bảng tóm tắt và tách riêng cột `Tiền rác`, `Internet` kèm chỉ số Điện/Nước cũ-mới trong file xuất Excel).
+
+#### Bug #5: Không đồng nhất kiểu dữ liệu và nguy cơ lưu `NaN` vào Firestore khi cập nhật Nhà trọ / Phòng
+- **Vị trí:** `src/pages/ManageBoardingHouse.jsx` (Dòng 117–124 & Dòng 185–190)
+- **Nguyên nhân:**
+  - `handleUpdateHouse` lưu `unformatCurrency(houseForm.phiRac)` dưới dạng **String** (VD: `"30000"` hoặc `""`), trong khi `CreateBoardingHouse.jsx` lưu dạng **Number**.
+  - `handleUpdateRoom` gọi `parseInt(roomForm.giaPhong)` và `parseFloat(roomForm.chiSoDienCu)` mà không có fallback `|| 0` và không qua `unformatCurrency()`. Nếu người dùng xóa trống ô nhập, giá trị `NaN` sẽ bị ghi thẳng vào Firestore!
+- **Cách sửa:** Chuẩn hóa toàn bộ dữ liệu số bằng `Number(unformatCurrency(val)) || 0` cho tiền tệ và `parseFloat(val) || 0` cho chỉ số điện/nước trước khi lưu Firestore.
+
+#### Bug #6: Sai lệch chỉ số Điện/Nước cũ khi tính lại hoặc xóa hóa đơn
+- **Vị trí:** `src/pages/BillingCalculator.jsx` (Dòng 163–226, 311–368) & `src/pages/InvoiceManager.jsx` (Dòng 47–67)
+- **Nguyên nhân:**
+  - Khi lưu hóa đơn tháng $M$, hệ thống lập tức cập nhật `rooms/{roomId}.chiSoDienCu = chiSoDienMoi`.
+  - Nếu chủ trọ phát hiện nhập nhầm ngay sau đó và chọn lại phòng đó để tính lại tháng $M$, ô `chiSoDienCu` lúc này đã bị đẩy lên số mới, khiến phép trừ `dienMoi - dienCu = 0`.
+  - Nếu chủ trọ xóa hóa đơn tháng $M$ trong `InvoiceManager.jsx`, chỉ số `chiSoDienCu` và `chiSoNuocCu` của phòng không được khôi phục lại chỉ số cũ trước đó.
+- **Cách sửa:**
+  - Khi chọn phòng trong `BillingCalculator.jsx` ở tháng $M$/năm $Y$, kiểm tra xem phòng đó đã có hóa đơn tháng $M$/năm $Y$ chưa. Nếu đã có, tự động điền lại `chiSoDienCu`, `chiSoNuocCu`, `chiSoDienMoi`, `chiSoNuocMoi`, `adjustmentAmount`, `adjustmentNote` từ hóa đơn đó và hiển thị nhãn `"Đã có hóa đơn tháng này (Chế độ cập nhật)"`.
+  - Khi xóa hóa đơn mới nhất của phòng trong `InvoiceManager.jsx`, hỏi người dùng (hoặc tự động khôi phục) `chiSoDienCu` / `chiSoNuocCu` của phòng về lại `bill.chiSoDienCu` / `bill.chiSoNuocCu`.
+
+#### Bug #7: Race Condition khi tạo tài khoản mới giữa `Register.jsx` và `AuthContext.jsx`
+- **Vị trí:** `src/pages/Register.jsx` (Dòng 34–44) & `src/context/AuthContext.jsx` (Dòng 50–74)
+- **Nguyên nhân:** Ngay khi `createUserWithEmailAndPassword` chạy xong, listener `onAuthStateChanged` trong `AuthContext` lập tức kích hoạt song song với lệnh `setDoc` trong `Register.jsx`. Cả hai nơi cùng ghi vào `users/{uid}` với dữ liệu khác nhau (`displayName: "Boarding House App User"` vs `displayName: ""`).
+- **Cách sửa:** Để `AuthContext` hoặc hàm `signup()` chịu trách nhiệm duy nhất việc khởi tạo document `users/{uid}` (dùng `setDoc(..., { merge: true })`).
+
+#### Bug #8: Đóng băng trình duyệt & trùng lặp DOM khi xuất ảnh hóa đơn hàng loạt
+- **Vị trí:** `src/components/ExportAllInvoicesAsZip.jsx`, `src/components/ExportInvoiceAsImage.jsx`, `src/components/InvoiceImagePreview.jsx`, `src/pages/InvoiceManager.jsx`
+- **Nguyên nhân:**
+  1. `InvoiceManager.jsx` render sẵn 2 bản `InvoiceImagePreview` ẩn (`left: -9999px`) cho **mỗi dòng hóa đơn** (1 bản trong `ExportInvoiceAsImage` và 1 bản trong `ExportAllInvoicesAsZip`). Nếu có 50 hóa đơn, có 100 cây DOM hóa đơn + 100 thẻ `<img>` QR luôn nằm trong DOM.
+  2. `InvoiceImagePreview.jsx` gán cứng `id="hoa-don-preview"`, gây trùng lặp ID hàng loạt trên DOM.
+  3. `ExportAllInvoicesAsZip.jsx` dùng `Promise.all(bills.map(...))` chạy đồng thời hàng chục tiến trình vẽ canvas `toBlob` cùng lúc, gây treo đơ trình duyệt.
+- **Cách sửa:**
+  - Chuyển việc tạo ảnh trong `ExportAllInvoicesAsZip` sang vòng lặp tuần tự (hoặc theo lô nhỏ 3–5 ảnh/lần) kèm thanh tiến trình (Progress Bar: `Đang xuất 12/30 hóa đơn...`).
+  - Xóa `id="hoa-don-preview"` cứng, dùng `ref`. Chỉ render node ẩn khi cần xuất hoặc dùng chung 1 vùng render offscreen duy nhất.
 
 ---
 
-## P4 -- Future Features
+### 🟡 Mức độ Trung bình & Thấp (P2 — UI Logic, Memory Leak, Lint)
 
-| # | Issue | Status |
-|---|-------|--------|
-| 27 | Notification/reminder system | TODO |
-| 28 | Data backup/export all | TODO |
-| 29 | Skeleton loading states | Done -- [Skeleton.jsx](file:///c:/Users/nguye/Downloads/InnHand/src/components/ui/Skeleton.jsx) with Card, Table, StatCards, Form, Page variants. Integrated into Dashboard + InvoiceManager |
-| 30 | Multi-language support | TODO |
+#### Bug #9: Memory Leak `URL.createObjectURL` & lỗi ẩn nút xóa trong `Profile.jsx`
+- **Vị trí:** `src/pages/Profile.jsx` (Dòng 301 & Dòng 335)
+- **Nguyên nhân:**
+  - Dòng 301 gọi trực tiếp `URL.createObjectURL(qrFile)` bên trong hàm `render()`, khiến mỗi lần gõ phím vào ô Tên ngân hàng / Số tài khoản đều tạo ra một Blob URL mới trong bộ nhớ mà không bao giờ giải phóng (`revokeObjectURL`).
+  - Dòng 335 chỉ hiện nút `Xóa thông tin` khi có `qrCodeUrl`, nên nếu người dùng chỉ lưu thông tin ngân hàng mà không tải ảnh QR thì không thể xóa.
+  - Dòng 322 ghi chú `"Ảnh dung lượng dưới 2MB"` nhưng code dòng 115 kiểm tra `5MB`.
+
+#### Bug #10: Không nhập được dấu âm (`-`) trong `CurrencyInput` & lỗi nhập Điều chỉnh
+- **Vị trí:** `src/components/ui/CurrencyInput.jsx` (Dòng 41) & `src/components/billing/ManualBillingForm.jsx` (Dòng 85)
+- **Nguyên nhân:** Khi người dùng gõ dấu `-` đầu tiên để nhập số tiền giảm giá (VD: `-200,000`), `Number("-")` trả về `NaN` nên bị chặn. Trong `ManualBillingForm`, ô số tiền điều chỉnh dùng `<Input>` thường dẫn đến trải nghiệm nhập số tiền thiếu nhất quán.
+- **Cách sửa:** Nâng cấp `CurrencyInput` hỗ trợ prop `allowNegative={false}` (bật `allowNegative={true}` cho ô Điều chỉnh).
+
+#### Bug #11: Admin có thể tự hạ quyền hoặc tự xóa tài khoản của chính mình
+- **Vị trí:** `src/pages/AdminDashboard.jsx` (Dòng 35–72)
+- **Nguyên nhân:** Code chỉ chặn email cứng `'admin@admin.com'`, nhưng không kiểm tra `userId === currentUser.uid`. Ngoài ra khi xóa user trong bảng `users`, các dữ liệu `boarding_houses`, `rooms`, `bills` của user đó bị bỏ mồ côi.
+
+#### Bug #12: Các lỗi ESLint & Dead Code còn tồn đọng
+- `src/components/billing/ManualBillingForm.jsx:29`: `'adjustmentAmount' is defined but never used`.
+- `src/components/layout/Sidebar.jsx:7`: `'location' is assigned a value but never used`.
+- `src/pages/Dashboard.jsx:83`: `React Hook useEffect has missing dependencies: 'currentMonth' and 'currentYear'`.
+- `src/hooks/useHouses.js`: Đã viết hoàn chỉnh nhưng không được import ở bất kỳ trang nào (4 trang vẫn copy-paste code `fetchHouses` riêng).
 
 ---
 
-## 📋 Full Action Plan (All Priorities)
+## 3. Những Điểm Cần Cải Thiện Về Kỹ Thuật & Kiến Trúc
 
-| Priority | # | Item | Effort | Impact | Status |
-|----------|---|------|--------|--------|--------|
-| 🔴 P0 | 1 | Remove Firebase credentials from README + rotate keys | 15 min | Critical | ⏸️ Deferred |
-| 🔴 P0 | 2 | Deploy Firestore Security Rules | 1-2 hr | Critical | ✅ Created, ⚠️ Deploy pending |
-| 🔴 P0 | 3 | Fix `Object.assign(user, data)` mutation bug | 15 min | Critical | ✅ Done |
-| 🔴 P0 | 4 | Admin dashboard unprotected | — | Critical | ✅ Covered by #2 |
-| 🔴 P0 | 5 | `writeBatch` 500-doc limit | 1 hr | Critical | ✅ Done |
-| 🟡 P1 | 6 | Standardize `Date` vs `Timestamp` usage | 30 min | Data integrity | ✅ Done |
-| 🟡 P1 | 7 | InvoiceManager bills server-side filter | 1 hr | Security + Cost | ✅ Done |
-| 🟡 P1 | 8 | Room 13 naming logic | 30 min | Logic | ✅ Done |
-| 🟡 P1 | 9 | Use `CurrencyInput` consistently | 30 min | Consistency | ✅ Done |
-| 🟡 P1 | 10 | Add `ownerId` to bills | 1 hr | Security | ✅ Done |
-| 🟡 P1 | 11 | Duplicate comment in App.jsx | 5 min | Cleanup | ✅ Done |
-| 🟡 P1 | 12 | Memory leak `URL.createObjectURL` | 15 min | Performance | ✅ Done |
-| 🟡 P1 | 13 | Add 404 catch-all route | 15 min | UX | ✅ Done |
-| 🟡 P1 | 14 | Add bill payment status (Paid/Unpaid) | 2-3 hr | Feature | ❌ TODO |
-| 🟡 P1 | 15 | Fix batch 500-doc limit | 1 hr | Reliability | ✅ Done (P0 #5) |
-| 🟠 P2 | 16 | Refactor BillingCalculator (677 lines) | 2-3 hr | Maintainability | ✅ Done |
-| 🟠 P2 | 17 | Create `useHouses()` custom hook | 1 hr | DRY code | ✅ Done |
-| 🟠 P2 | 18 | Build tenant management UI | 4-6 hr | Feature | ✅ Done |
-| 🟠 P2 | 19 | Add dashboard/overview page | 3-4 hr | UX | ✅ Done |
-| 🟠 P2 | 20 | Replace `window.confirm()` with custom modal | 2 hr | UX | ✅ Done |
-| 🟠 P2 | 21 | Add invoice delete functionality | 1 hr | Feature | ✅ Done |
-| P3 | 22 | Fix mobile nav on public pages | 1 hr | UX | Done |
-| P3 | 23 | Add Error Boundary | 30 min | Reliability | Done |
-| P3 | 24 | Update footer year to dynamic | 5 min | Polish | Done |
-| P3 | 25 | Add SEO meta tags | 15 min | SEO | Done |
-| P3 | 26 | Navigation profile link in sidebar | 15 min | UX | Done |
-| P4 | 27 | Notification/reminder system | 6-8 hr | Feature | TODO |
-| P4 | 28 | Data backup/export all | 3-4 hr | Feature | TODO |
-| P4 | 29 | Skeleton loading states | 2 hr | UX | Done |
-| P4 | 30 | Multi-language support | 8+ hr | Feature | TODO |
+### 3.1. Chuẩn hóa Cấu hình Tailwind CSS v4 & Hệ thống Animation
+- **Vấn đề:** Dự án cài đặt `@tailwindcss/postcss` v4 (`@import "tailwindcss";` trong `src/index.css`), nhưng vẫn giữ `tailwind.config.js` kiểu v3 và phải viết tay hơn 100 dòng class `.bg-primary`, `.text-primary` trong `src/index.css`. Đặc biệt, các class `animate-fade-in`, `animate-fade-in-up`, `animate-blob` được gọi khắp dự án nhưng **chưa từng được định nghĩa `@keyframes`**, khiến toàn bộ hiệu ứng chuyển động không hoạt động.
+- **Giải pháp:**
+  - Sử dụng cú pháp `@theme` chuẩn của Tailwind CSS v4 ngay trong `src/index.css` để khai báo bảng màu (`--color-primary-*`), font chữ (`--font-sans`, `--font-mono`), và `@keyframes` (`fade-in`, `fade-in-up`).
+  - Xóa bỏ các class viết tay dư thừa trong `src/index.css` và file `tailwind.config.js` cũ.
+
+### 3.2. Tối ưu hóa Truy vấn Firestore & Chi phí Đọc (Read Operations)
+- **Vấn đề:**
+  - Trong `firestore.rules`, mỗi lần đọc 1 document trong `rooms` hoặc `bills`, Firestore phải chạy hàm `exists()` và `get()` lên collection `boarding_houses`. Với 100 hóa đơn, Firestore tính phí gấp đôi số lượt đọc.
+  - Trong `Dashboard.jsx` và `InvoiceManager.jsx`, code phải tải danh sách nhà trước rồi lặp từng cụm 30 `houseId` để truy vấn `rooms` và `bills` (Sequential Waterfall).
+- **Giải pháp:**
+  - Lưu trường `ownerId: currentUser.uid` vào tất cả document của `boarding_houses`, `rooms`, và `bills`.
+  - Cập nhật `firestore.rules` kiểm tra trực tiếp `resource.data.ownerId == request.auth.uid` (giảm 50% chi phí đọc Firestore và tăng tốc độ phản hồi).
+  - Cho phép truy vấn `rooms` và `bills` song song (`Promise.all`) theo `ownerId`.
+
+### 3.3. Tối ưu Bundle Size với Code Splitting (`React.lazy` & `Suspense`)
+- **Vấn đề:** `App.jsx` import tĩnh toàn bộ 11 trang cùng các thư viện nặng (`xlsx`, `jszip`, `html-to-image`, `react-datepicker`), làm gói JS tải lần đầu ở trang chủ rất nặng.
+- **Giải pháp:**
+  - Dùng `React.lazy()` cho các trang quản trị (`Dashboard`, `BillingCalculator`, `InvoiceManager`, `ManageBoardingHouse`, `CreateBoardingHouse`, `AdminDashboard`, `Profile`).
+  - Bọc `<Routes>` trong `<Suspense fallback={<Skeleton.Page />}>`.
+  - Gỡ bỏ dependency `axios` không sử dụng khỏi `package.json`.
+
+### 3.4. Đồng bộ hóa Custom Hooks & Shared State
+- Sử dụng `useHouses()` (hoặc nâng cấp thành `HouseContext` có cache) xuyên suốt giữa `Dashboard`, `BillingCalculator`, `InvoiceManager`, và `ManageBoardingHouse` để không phải fetch lại danh sách nhà trọ mỗi lần chuyển tab trên Sidebar.
+- Thay thế toàn bộ `window.confirm` còn sót lại (`CreateBoardingHouse`, `Profile`, `AdminDashboard`) bằng `useConfirm` + `ConfirmModal`.
+
+---
+
+## 4. Đánh Giá Giao Diện & Kế Hoạch Thiết Kế Lại (UI/UX Redesign)
+
+### 4.1. Câu trả lời: Giao diện có cần thiết kế lại không?
+**CÓ — Cần nâng cấp toàn diện theo hướng "Modern Property Management SaaS".**  
+Giao diện hiện tại mới dừng ở mức "chạy được chức năng" nhưng còn nhiều điểm hạn chế lớn về trải nghiệm người dùng (UX) và thẩm mỹ thị giác (Visual Design):
+
+1. **Xung đột điều hướng (Navigation Jar):** Trang chủ (`/`) dùng Topbar (`Navigation.jsx` thiếu link Dashboard), còn các trang trong lại dùng `Sidebar.jsx`. Khi đã đăng nhập, người dùng nên có trải nghiệm App Shell đồng nhất.
+2. **Quản lý phòng bằng Dropdown (`<select>`) quá hạn chế:** Ở `ManageBoardingHouse`, chủ trọ không thể nhìn tổng quan nhà trọ của mình có bao nhiêu phòng, phòng nào có khách, phòng nào trống, giá từng phòng ra sao nếu không bấm mở từng phòng trong dropdown.
+3. **Bảng số liệu thiếu quy chuẩn kế toán:** Các con số tiền tệ và chỉ số điện nước chưa dùng font `tabular-nums`, khiến các hàng số tiền lệch nhau.
+4. **Landing Page thiếu sức thuyết phục:** Phần Hero dùng các khối tròn mờ (`blob`) và khung xám giả lập trống rỗng thay vì cho thấy vẻ đẹp thực tế của phiếu thu điện nước và bảng điều khiển.
+5. **Trải nghiệm Mobile chưa tốt:** Bảng Hóa đơn 10 cột bị tràn ngang trên màn hình điện thoại; các nút thao tác nhỏ khó bấm.
+
+---
+
+### 4.2. Hệ Thống Thiết Kế Mới (Design System Specification)
+
+#### Bảng màu (Color Tokens — "Trustworthy Slate & Emerald Property Palette")
+| Token | Mã màu (Hex) | Vai trò sử dụng |
+|---|---|---|
+| **Surface Background** | `#F8FAFC` (Slate 50) | Nền tổng thể của ứng dụng, dịu mắt khi làm việc lâu |
+| **Card Surface** | `#FFFFFF` (White) | Nền thẻ, bảng dữ liệu, khung biểu mẫu với viền `#E2E8F0` |
+| **Primary Brand** | `#1E3A8A` (Navy 900) | Màu thương hiệu chính, nút hành động chính, tiêu đề lớn |
+| **Primary Accent** | `#2563EB` (Blue 600) | Trạng thái active, focus ring, liên kết, điểm nhấn |
+| **Financial Positive / Paid** | `#059669` (Emerald 600) | Trạng thái Đã thanh toán, Phòng đang thuê, Doanh thu thực thu |
+| **Warning / Unpaid** | `#D97706` (Amber 600) | Trạng thái Chờ thanh toán, Phòng trống, Cảnh báo lệch chỉ số |
+| **Danger / Overdue** | `#DC2626` (Red 600) | Lỗi nhập liệu, Hóa đơn quá hạn, Xóa dữ liệu |
+| **Text Primary / Secondary** | `#0F172A` / `#475569` | Chữ chính độ tương phản cao (WCAG AAA) / Chữ phụ |
+
+#### Kiểu chữ (Typography)
+- **Heading & UI Body:** `Be Vietnam Pro` hoặc `Plus Jakarta Sans` (tối ưu hoàn hảo cho dấu tiếng Việt, hiện đại, rõ nét).
+- **Số liệu tiền tệ & Chỉ số công tơ:** Áp dụng `font-variant-numeric: tabular-nums` (`tabular-nums` trong Tailwind) cho toàn bộ giá phòng, chỉ số điện/nước và tổng tiền để các chữ số luôn thẳng cột tuyệt đối.
+
+#### Bố cục các màn hình chính sau khi thiết kế lại (Wireframe & UX Flow)
+
+1. **Màn hình Quản lý Nhà trọ & Phòng (`/manage`) — Chuyển từ Dropdown sang "Bento Room Grid":**
+   ```
+   +-----------------------------------------------------------------------+
+   | [Nhà trọ Xanh v]   [⚙️ Cấu hình nhà trọ]          [+ Thêm phòng mới] |
+   +-----------------------------------------------------------------------+
+   | Tất cả (12) | Đang thuê (10) | Phòng trống (2)   [🔍 Tìm phòng/khách] |
+   +-----------------------------------------------------------------------+
+   | +-------------------+  +-------------------+  +-------------------+   |
+   | | P.101    [Đang ở] |  | P.102    [Đang ở] |  | P.103     [Trống] |   |
+   | | Nguyễn Văn A      |  | Trần Thị B        |  | Chưa có khách     |   |
+   | | 📞 0901.234.567   |  | 📞 0987.654.321   |  | —                 |   |
+   | | 💰 3,000,000 đ    |  | 💰 3,200,000 đ    |  | 💰 2,800,000 đ    |   |
+   | | ⚡ 150   💧 25     |  | ⚡ 210   💧 32     |  | ⚡ 0     💧 0      |   |
+   | +-------------------+  +-------------------+  +-------------------+   |
+   +-----------------------------------------------------------------------+
+   ```
+   *(Khi bấm vào một thẻ phòng, mở Drawer/Modal chỉnh sửa chi tiết phòng & khách thuê nhanh chóng).*
+
+2. **Màn hình Tính tiền (`/calculate`) — Bổ sung chế độ "Bảng Nhập Nhanh (Quick Grid)" & Trạng thái chốt sổ:**
+   - Hiển thị thanh tiến độ: `Đã chốt 8/12 phòng trong tháng 11/2026`.
+   - 3 chế độ linh hoạt:
+     1. **Bảng nhập nhanh (Mặc định khuyên dùng):** Bảng danh sách toàn bộ các phòng, gõ trực tiếp `Điện mới` và `Nước mới` trên từng dòng, tự động nhảy số tiền `Tổng cộng` ngay lập tức, bấm `Lưu tất cả` chỉ với 1 click!
+     2. **Nhập từng phòng:** Trong danh sách chọn phòng có đánh dấu `✓ Đã tính` hoặc `• Chưa tính`.
+     3. **Nhập từ file Excel:** Kéo thả file Excel như hiện tại.
+
+3. **Mẫu Hóa đơn (`InvoiceImagePreview.jsx`) — Thiết kế chuẩn biên lai hiện đại + VietQR động:**
+   - Bố cục rõ ràng có logo/tên nhà trọ, tên khách thuê (nếu có), kỳ thanh toán, bảng chi tiết có cột `Đơn giá x Số lượng = Thành tiền`, trạng thái thanh toán (`CHƯA THANH TOÁN` / `ĐÃ THANH TOÁN`), và mã QR tự động nhúng số tiền.
+
+---
+
+## 5. Tính Năng Cần Thêm (Product Roadmap)
+
+### Tính năng 1: Quản lý Trạng thái Thanh toán (Paid / Unpaid) & Công nợ
+- **Mô tả:** Mỗi hóa đơn (`bills`) có thêm trường `status: "unpaid" | "paid"` và `paidAt: Timestamp | null`.
+- **Giá trị:**
+  - Trong `InvoiceManager`, chủ trọ có thể bấm 1 nút để đổi trạng thái giữa `Chưa thu` (màu cam) và `Đã thu` (màu xanh), lọc hóa đơn theo trạng thái `Tất cả / Chưa thu / Đã thu`.
+  - Hiển thị 3 thẻ thống kê trên đầu trang Hóa đơn & Dashboard: **Tổng doanh thu dự kiến**, **Đã thu**, và **Còn phải thu (Công nợ)**.
+
+### Tính năng 2: Tích hợp Mã QR Động (VietQR chuẩn Napas247)
+- **Mô tả:** Trong `Profile.jsx`, thay vì bắt người dùng nhập tên ngân hàng tự do và phải tự cắt ảnh QR tải lên, cung cấp danh sách chọn ngân hàng Việt Nam (mã BIN/tên viết tắt chuẩn VietQR như `VCB`, `MB`, `TCB`, `ACB`, `BIDV`, `CTG`, `VPB`, `TPB`...).
+- **Giá trị:**
+  - Tự động sinh URL VietQR động trên từng hóa đơn:
+    `https://img.vietqr.io/image/${bankBin}-${bankAccount}-compact2.png?amount=${tongTien}&addInfo=${encodeURIComponent(`P${soPhong} T${thang} ${nam}`)}&accountName=${encodeURIComponent(bankHolder)}`
+  - Khi khách thuê quét mã QR trên hóa đơn, ứng dụng ngân hàng tự động điền **đúng số tiền của phòng đó** và **nội dung chuyển khoản `P101 T11 2026`**! (Vẫn hỗ trợ ảnh QR tải lên thủ công làm phương án dự phòng).
+
+### Tính năng 3: Bảng Nhập Nhanh Chỉ Số Trên Web (Inline Grid Billing)
+- **Mô tả:** Cho phép nhập chỉ số Điện mới / Nước mới / Điều chỉnh cho tất cả các phòng trên cùng một bảng giao diện web mà không cần tải/upload file Excel.
+- **Giá trị:** Tiết kiệm 80% thời gian cho chủ trọ có từ 5–30 phòng, đặc biệt tiện lợi khi dùng trên điện thoại hoặc máy tính bảng lúc đi ghi số điện nước.
+
+### Tính năng 4: Quản lý Khách thuê & Trạng thái Phòng đầy đủ
+- **Mô tả:** Bổ sung thông tin phòng trong `rooms`:
+  - `trangThai`: `'occupied'` (Đang thuê) | `'vacant'` (Phòng trống) | `'maintenance'` (Đang sửa)
+  - `tienCoc`: Số tiền đặt cọc (VNĐ)
+  - `cccd`: Số CCCD/CMND khách thuê
+  - `soNguoi`: Số người ở
+  - `ghiChu`: Ghi chú hợp đồng
+- **Giá trị:** Quản lý trọn vẹn thông tin khách thuê, hỗ trợ nút mở nhanh Zalo (`https://zalo.me/${soDienThoai}`) để gửi ảnh hóa đơn trực tiếp cho khách của phòng đó.
+
+### Tính năng 5: Dashboard Phân tích Doanh thu & Tỷ lệ lấp đầy
+- **Mô tả:** Nâng cấp `Dashboard.jsx` với:
+  - Tỷ lệ lấp đầy phòng (`Occupancy Rate`: số phòng đang ở / tổng số phòng).
+  - Tiến độ thu tiền tháng hiện tại (Thanh tiến trình: Đã thu $X$ / Tổng $Y$ VNĐ).
+  - Biểu đồ cột doanh thu 6 tháng gần nhất (CSS/SVG thuần nhẹ nhàng, không cần thư viện nặng).
+  - Danh sách nhanh các phòng **chưa đóng tiền** trong tháng để nhắc nợ.
+
+---
+
+## 6. Lộ Trình Triển Khai Chi Tiết (Phased Implementation Plan)
+
+### ✅ Giai đoạn 1 (Phase 1): Sửa lỗi Nghiêm trọng, Bảo mật & Chuẩn hóa Dữ liệu (Ưu tiên số 1) — ĐÃ HOÀN THÀNH
+**Mục tiêu:** Đảm bảo ứng dụng chạy ổn định 100%, không còn lỗi crash, vá lỗ hổng bảo mật Firestore và sạch lỗi ESLint.
+
+1. [x] **`firestore.rules`:**
+   - [x] Sửa rule `/users/{userId}` chặn người dùng tự sửa trường `role`.
+   - [x] Bổ sung kiểm tra `ownerId` trực tiếp cho `rooms` và `bills` (vẫn tương thích ngược với dữ liệu cũ qua `get()` nếu document cũ chưa có `ownerId`).
+2. [x] **`src/pages/CreateBoardingHouse.jsx`:**
+   - [x] Import `formatCurrency` từ `../utils/formatters`.
+   - [x] Thêm `ownerId: currentUser.uid` khi tạo từng document trong `rooms`.
+   - [x] Thay `window.confirm` bằng `useConfirm` + `ConfirmModal`.
+3. [x] **`src/context/AuthContext.jsx`, `src/pages/Register.jsx`, `src/pages/Profile.jsx`:**
+   - [x] Loại bỏ race condition khi đăng ký tài khoản.
+   - [x] Sửa lỗi lưu Avatar Base64 và Tên hiển thị vào Firestore `users/{uid}`, đồng bộ state `currentUser` ngay sau khi cập nhật mà không làm hỏng instance Firebase Auth `User`.
+   - [x] Sửa lỗi memory leak `URL.createObjectURL(qrFile)` trong `Profile.jsx` bằng `useEffect` cleanup.
+   - [x] Hiển thị nút "Xóa thông tin thanh toán" khi có bất kỳ thông tin ngân hàng hoặc QR nào.
+4. [x] **`src/pages/ManageBoardingHouse.jsx`:**
+   - [x] Chuẩn hóa ép kiểu số (`Number(unformatCurrency(...)) || 0`) khi cập nhật nhà trọ và phòng, ngăn chặn tuyệt đối lỗi lưu `NaN`.
+   - [x] Thêm `ownerId: currentUser.uid` khi thêm phòng mới.
+5. [x] **`src/pages/AdminDashboard.jsx`:**
+   - [x] Chặn Admin tự hạ quyền hoặc tự xóa chính mình (`user.id === currentUser.uid`).
+   - [x] Thay `window.confirm` bằng `ConfirmModal`.
+6. [x] **Xử lý sạch toàn bộ lỗi ESLint:**
+   - [x] Xóa biến thừa trong `ManualBillingForm.jsx` và `Sidebar.jsx`, sửa dependency trong `Dashboard.jsx`.
+
+---
+
+### ✅ Giai đoạn 2 (Phase 2): Tối ưu Kiến trúc, Hiệu năng & Xuất Hóa Đơn — ĐÃ HOÀN THÀNH
+**Mục tiêu:** Tăng tốc độ tải trang, giảm chi phí đọc Firestore, sửa lỗi xuất Excel và tối ưu xuất ảnh ZIP.
+
+1. [x] **`src/hooks/useHouses.js`:**
+   - [x] Đưa `useHouses` vào sử dụng thực tế tại `BillingCalculator`, `InvoiceManager`, `ManageBoardingHouse`, và `Dashboard`.
+2. [x] **`src/pages/InvoiceManager.jsx`:**
+   - [x] Bổ sung cột `Tiền rác` vào bảng hiển thị và file Xuất Excel (kèm chỉ số Điện/Nước cũ - mới, số tiêu thụ và trạng thái thanh toán).
+   - [x] Khi xóa hóa đơn, bổ sung tùy chọn khôi phục lại chỉ số Điện/Nước cũ cho phòng tương ứng.
+3. [x] **`src/components/ExportAllInvoicesAsZip.jsx` & `src/components/ExportInvoiceAsImage.jsx`:**
+   - [x] Bỏ việc render trùng lặp hàng trăm DOM ẩn.
+   - [x] Chuyển xử lý tạo ảnh ZIP sang tuần tự / theo lô nhỏ kèm hiển thị tiến trình (`Đang tạo ảnh 5/20...`) để không gây đơ trình duyệt.
+4. [x] **`src/App.jsx` & `package.json`:**
+   - [x] Áp dụng `React.lazy()` và `<Suspense>` cho các route.
+   - [x] Gỡ bỏ `axios` khỏi `package.json`.
+
+---
+
+### ✅ Giai đoạn 3 (Phase 3): Nâng cấp Tính năng Nghiệp vụ Cốt lõi (Killer Features) — ĐÃ HOÀN THÀNH
+**Mục tiêu:** Đưa vào các tính năng thực chiến giúp chủ nhà trọ tiết kiệm thời gian và quản lý dòng tiền chặt chẽ.
+
+1. [x] **Trạng thái Thanh toán Hóa đơn (`status: 'paid' | 'unpaid'`):**
+   - [x] Mặc định khi tạo hóa đơn mới có `status: 'unpaid'` và `paidAt: null`.
+   - [x] Thêm nút chuyển đổi nhanh trạng thái `Đã thu` / `Chưa thu` ngay trên bảng `InvoiceManager` và `Dashboard`.
+   - [x] Bộ lọc hóa đơn theo trạng thái thanh toán + Thống kê Tổng tiền / Đã thu / Còn nợ (kèm thanh tiến độ thu tiền tại `Dashboard`).
+2. [x] **Tích hợp VietQR Động:**
+   - [x] Cập nhật `Profile.jsx` cho phép chọn Ngân hàng (theo mã BIN VietQR trong `src/utils/vietqr.js`) + Số tài khoản + Chủ tài khoản.
+   - [x] Cập nhật `InvoiceImagePreview.jsx` tự động hiển thị mã QR động của VietQR chứa sẵn `tongTien` và nội dung chuyển khoản `P{soPhong} T{thang}/{nam}` (nếu người dùng cấu hình ngân hàng), tự động fallback sang ảnh QR tĩnh tải lên và gắn nhãn trạng thái thanh toán.
+3. [x] **Chế độ "Bảng Nhập Nhanh (Quick Grid)" trong `BillingCalculator.jsx`:**
+   - [x] Xây dựng component `QuickGridBilling.jsx` hiển thị tất cả các phòng dạng bảng nhập liệu trực tiếp, tính toán tức thì và lưu hàng loạt.
+   - [x] Hiển thị tiến độ chốt sổ & trạng thái phòng nào đã có hóa đơn trong tháng đang chọn; tự động nạp dữ liệu cũ nếu sửa lại hóa đơn trong tháng (cho cả Quick Grid, Nhập tay và file mẫu Excel), đồng thời hỗ trợ nhập số âm cho `CurrencyInput` ở ô Điều chỉnh.
+4. [x] **Mở rộng Quản lý Phòng & Liên kết Zalo nhanh:**
+   - [x] Thêm trạng thái phòng (`Đang ở` / `Phòng trống` / `Đang sửa`), Tiền cọc, Số người ở trong `ManageBoardingHouse.jsx`, `RoomForm.jsx`, `RoomList.jsx`, `CreateBoardingHouse.jsx`.
+   - [x] Thêm nút gửi Zalo nhanh (`https://zalo.me/${soDienThoai}`) trên danh sách phòng, biểu mẫu sửa phòng và bảng hóa đơn.
+
+---
+
+### Giai đoạn 4 (Phase 4): Thiết kế lại Giao diện (UI/UX Redesign) & Accessibility (WCAG 2.2)
+**Mục tiêu:** Lột xác giao diện hiện đại, đồng bộ, thân thiện trên cả Desktop và Mobile.
+
+1. **Chuẩn hóa Design System trong `src/index.css`:**
+   - Cấu hình `@theme` chuẩn Tailwind v4, tích hợp font `Be Vietnam Pro` trong `index.html`, áp dụng `tabular-nums` cho toàn bộ dữ liệu số/tiền tệ, định nghĩa đầy đủ `@keyframes` cho animations.
+2. **Thiết kế lại `LandingPage.jsx`:**
+   - Thay thế phần Hero Fake UI trống rỗng bằng bản mô phỏng trực quan của Bảng điều khiển Doanh thu & Phiếu thu tiền phòng VietQR thật.
+   - Đồng bộ thanh điều hướng (`Navigation.jsx`) có nút vào thẳng `/dashboard` khi đã đăng nhập.
+3. **Thiết kế lại `ManageBoardingHouse.jsx` với Giao diện Lưới Thẻ Phòng (Room Grid):**
+   - Hiển thị toàn bộ danh sách phòng dạng lưới thẻ (Cards) trực quan kèm bộ lọc trạng thái và thanh tìm kiếm khách thuê/số phòng.
+4. **Nâng cấp `Dashboard.jsx`:**
+   - Bổ sung biểu đồ doanh thu 6 tháng, tỷ lệ lấp đầy phòng, tiến độ thu tiền tháng hiện tại và danh sách phòng chờ thanh toán.
+5. **Tối ưu Mobile UX & Accessibility:**
+   - Chế độ xem thẻ (Card View) cho danh sách hóa đơn trên màn hình điện thoại.
+   - Bổ sung `aria-label`, hỗ trợ phím `Escape` đóng Modal (`ConfirmModal`, `InvoicePreviewModal`), và đảm bảo kích thước vùng chạm tối thiểu `44x44px`.
+
+---
+
+## 7. Kế Hoạch Kiểm Thử & Nghiệm Thu (Verification Plan)
+
+### 7.1. Kiểm thử Tự động (Automated Tests & Static Analysis)
+1. **ESLint Check:**
+   ```bash
+   npm run lint
+   ```
+   - Yêu cầu: `0 errors, 0 warnings`.
+2. **Unit & Integration Tests (Vitest):**
+   ```bash
+   npm test
+   ```
+   - Mở rộng `src/__tests__/billingLogic.test.js` kiểm tra thêm các trường hợp biên: chỉ số thập phân, giá trị rỗng, điều chỉnh âm làm tổng tiền âm, phòng miễn phí internet/rác.
+   - Bổ sung unit test cho `src/utils/formatters.js` (xử lý số âm, số `0`, chuỗi không hợp lệ).
+3. **Production Build Verification:**
+   ```bash
+   npm run build
+   ```
+   - Đảm bảo Vite build thành công không có lỗi thiếu import và kiểm tra kích thước các chunk sau khi tách `React.lazy`.
+
+### 7.2. Kiểm thử Nghiệp vụ & Giao diện (Manual E2E Checklist)
+- [ ] **Tạo nhà trọ (`/create-house`):** Nhập số phòng (VD: 15 phòng) $\rightarrow$ danh sách phòng hiển thị mượt mà (bỏ qua phòng 13), áp dụng giá hàng loạt hoạt động đúng, lưu thành công vào Firestore.
+- [ ] **Quản lý nhà trọ (`/manage`):** Hiển thị lưới thẻ phòng trực quan; thêm/sửa/xóa phòng và thông tin khách thuê không gây lỗi `NaN` khi để trống các ô không bắt buộc.
+- [ ] **Tính tiền (`/calculate`):**
+  - Chế độ **Bảng nhập nhanh (Quick Grid)**: Nhập chỉ số nhiều phòng, tổng tiền nhảy tức thì, lưu hàng loạt chính xác.
+  - Chế độ **Nhập tay**: Phòng đã tính trong tháng có nhãn báo hiệu; sửa lại hóa đơn trong cùng tháng không bị lấy nhầm chỉ số mới làm chỉ số cũ.
+  - Chế độ **Nhập Excel**: Tải file mẫu, kéo thả file Excel, kiểm tra cảnh báo hợp lệ/thiếu/lỗi.
+- [ ] **Quản lý hóa đơn (`/invoices`):**
+  - Đổi trạng thái `Đã thu` / `Chưa thu` cập nhật đúng số liệu thống kê.
+  - Xuất ảnh PNG / Copy ảnh vào Clipboard / Tải ZIP nhiều hóa đơn hiển thị đầy đủ thông tin và mã VietQR động đúng số tiền.
+  - Xuất file Excel có đầy đủ cột `Tiền rác`, tổng các cột khớp 100% với cột `Tổng cộng`.
+- [ ] **Tài khoản & Bảo mật (`/profile`, `/admin`):**
+  - Đổi Tên hiển thị, Avatar và cấu hình Ngân hàng/VietQR giữ nguyên sau khi F5 tải lại trang.
+  - Tài khoản thường không thể tự sửa `role: "admin"` trên Firestore.
+

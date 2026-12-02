@@ -2,6 +2,10 @@ import React from 'react';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import CurrencyInput from '../ui/CurrencyInput';
+import { getZaloLink } from '../../utils/vietqr';
+
+const STATUS_LABEL = { occupied: 'Đang ở', vacant: 'Trống', maintenance: 'Đang sửa' };
+const getRoomStatus = (r) => r.trangThai || (r.tenKhach ? 'occupied' : 'vacant');
 
 function RoomList({
     rooms,
@@ -18,6 +22,10 @@ function RoomList({
         const parsed = parseInt(String(soPhong).replace(/\D/g, '')) || 0;
         return parsed;
     };
+
+    const occupiedCount = rooms.filter(r => getRoomStatus(r) === 'occupied').length;
+    const vacantCount = rooms.filter(r => getRoomStatus(r) === 'vacant').length;
+    const sortedRooms = [...rooms].sort((a, b) => getSortKey(a.soPhong) - getSortKey(b.soPhong));
 
     return (
         <>
@@ -42,21 +50,49 @@ function RoomList({
                 )}
             </div>
 
+            {rooms.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-3 text-xs font-semibold">
+                    <span className="px-2.5 py-1 rounded-full bg-gray-100 text-gray-700">Tất cả: {rooms.length}</span>
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">Đang ở: {occupiedCount}</span>
+                    <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">Trống: {vacantCount}</span>
+                </div>
+            )}
+
             <select
-                className="form-input mb-6 bg-gray-50 cursor-pointer"
+                className="form-input mb-4 bg-gray-50 cursor-pointer"
                 onChange={e => handleSelectRoom(e.target.value)}
                 value={selectedRoomId}
                 disabled={isAddingRoom}
+                aria-label="Chọn phòng để sửa"
             >
                 <option value="">-- Chọn phòng để sửa --</option>
-                {[...rooms]
-                    .sort((a, b) => getSortKey(a.soPhong) - getSortKey(b.soPhong))
-                    .map(r => (
-                        <option key={r.id} value={r.id}>
-                            Phòng {r.soPhong}
-                        </option>
-                    ))}
+                {sortedRooms.map(r => (
+                    <option key={r.id} value={r.id}>
+                        Phòng {r.soPhong} — {STATUS_LABEL[getRoomStatus(r)]}{r.tenKhach ? ` — ${r.tenKhach}` : ''}
+                    </option>
+                ))}
             </select>
+
+            {/* Danh sách gửi Zalo nhanh cho các phòng có SĐT */}
+            {!isAddingRoom && !selectedRoomId && sortedRooms.some(r => getZaloLink(r.soDienThoai)) && (
+                <div className="mb-6 border border-sky-100 bg-sky-50/50 rounded-lg p-3">
+                    <p className="text-xs font-bold text-sky-800 uppercase mb-2">Gửi Zalo nhanh</p>
+                    <div className="flex flex-wrap gap-2">
+                        {sortedRooms.filter(r => getZaloLink(r.soDienThoai)).map(r => (
+                            <a
+                                key={r.id}
+                                href={getZaloLink(r.soDienThoai)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white border border-sky-200 text-sky-700 text-xs font-semibold hover:bg-sky-100 transition"
+                                title={`${r.tenKhach || 'Khách'} — ${r.soDienThoai}`}
+                            >
+                                P.{r.soPhong}{r.tenKhach ? ` · ${r.tenKhach}` : ''}
+                            </a>
+                        ))}
+                    </div>
+                </div>
+            )}
 
             {/* FORM THÊM PHÒNG */}
             {isAddingRoom && (
