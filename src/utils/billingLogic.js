@@ -1,3 +1,6 @@
+export const getRoomStatus = (room) =>
+    room?.trangThai || (room?.tenKhach && String(room.tenKhach).trim() ? "occupied" : "vacant");
+
 export const calculateBillLogic = (room, hData, dMoi, nMoi, adjAmount = 0, adjNote = "") => {
     const dienCu = parseFloat(room.chiSoDienCu || 0);
     const nuocCu = parseFloat(room.chiSoNuocCu || 0);

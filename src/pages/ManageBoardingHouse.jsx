@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { db } from '../firebaseConfig';
+import React, { useEffect, useState } from "react";
+import { db } from "../firebaseConfig";
 import {
   collection,
   getDocs,
@@ -7,122 +7,180 @@ import {
   updateDoc,
   query,
   where,
-  addDoc
-} from 'firebase/firestore';
-import { createChunkedBatch } from '../utils/chunkedBatch';
-import { toast } from 'react-toastify';
-import { useAuth } from '../context/AuthContext';
-import { unformatCurrency } from '../utils/formatters';
-import ConfirmModal from '../components/ui/ConfirmModal';
-import { useConfirm } from '../hooks/useConfirm';
-import { useHouses } from '../hooks/useHouses';
+  addDoc,
+} from "firebase/firestore";
+import { createChunkedBatch } from "../utils/chunkedBatch";
+import { toast } from "react-toastify";
+import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { formatCurrency, unformatCurrency } from "../utils/formatters";
+import ConfirmModal from "../components/ui/ConfirmModal";
+import Button from "../components/ui/Button";
+import Input from "../components/ui/Input";
+import CurrencyInput from "../components/ui/CurrencyInput";
+import Skeleton from "../components/ui/Skeleton";
+import { useConfirm } from "../hooks/useConfirm";
+import { useHouses } from "../hooks/useHouses";
 
-// Subcomponents
-import HouseSettingsForm from '../components/manage/HouseSettingsForm';
-import RoomList from '../components/manage/RoomList';
-import RoomForm from '../components/manage/RoomForm';
+import HouseSettingsForm from "../components/manage/HouseSettingsForm";
+import RoomList from "../components/manage/RoomList";
+import RoomForm from "../components/manage/RoomForm";
 
 function ManageBoardingHouse() {
   const { currentUser } = useAuth();
-  const { houses, setHouses, refetchHouses } = useHouses();
-  const [selectedHouseId, setSelectedHouseId] = useState('');
-  const [houseForm, setHouseForm] = useState({ tenNhaTro: '', phiRac: '', phiInternet: '', giaDien: '', giaNuoc: '', ngayTinhTien: '' });
+  const { houses, setHouses, loadingHouses, refetchHouses } = useHouses();
+  const [selectedHouseId, setSelectedHouseId] = useState("");
+  const [houseForm, setHouseForm] = useState({
+    tenNhaTro: "",
+    phiRac: "",
+    phiInternet: "",
+    giaDien: "",
+    giaNuoc: "",
+    ngayTinhTien: "",
+  });
 
   const [rooms, setRooms] = useState([]);
-  const [selectedRoomId, setSelectedRoomId] = useState('');
-  const [roomForm, setRoomForm] = useState({ giaPhong: '', chiSoDienCu: '', chiSoNuocCu: '', khongInternet: false, soPhong: '', tenKhach: '', soDienThoai: '', ngayVaoO: '', trangThai: 'vacant', tienCoc: '', soNguoi: '' });
+  const [loadingRooms, setLoadingRooms] = useState(false);
+  const [selectedRoomId, setSelectedRoomId] = useState("");
+  const [roomForm, setRoomForm] = useState({
+    giaPhong: "",
+    chiSoDienCu: "",
+    chiSoNuocCu: "",
+    khongInternet: false,
+    soPhong: "",
+    tenKhach: "",
+    soDienThoai: "",
+    cccd: "",
+    ghiChu: "",
+    ngayVaoO: "",
+    trangThai: "vacant",
+    tienCoc: "",
+    soNguoi: "",
+  });
 
-  // State thêm phòng
+  const [isEditingHouse, setIsEditingHouse] = useState(false);
   const [isAddingRoom, setIsAddingRoom] = useState(false);
-  const [newRoomForm, setNewRoomForm] = useState({ soPhong: '', giaPhong: '', chiSoDien: '', chiSoNuoc: '' });
+  const [newRoomForm, setNewRoomForm] = useState({
+    soPhong: "",
+    giaPhong: "",
+    chiSoDien: "",
+    chiSoNuoc: "",
+  });
 
   const [loadingHouse, setLoadingHouse] = useState(false);
   const [loadingRoom, setLoadingRoom] = useState(false);
   const { confirmState, showConfirm, hideConfirm } = useConfirm();
 
-  // --- LẤY DATA PHÒNG ---
+  // Tự động chọn nhà trọ đầu tiên để người dùng thấy ngay lưới thẻ phòng
+  useEffect(() => {
+    if (!selectedHouseId && houses.length > 0) {
+      setSelectedHouseId(houses[0].id);
+    }
+  }, [houses, selectedHouseId]);
+
+  // Đóng các hộp thoại chỉnh sửa khi nhấn phím Escape (khi không có ConfirmModal đang mở)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape" || confirmState.isOpen) return;
+      if (selectedRoomId) setSelectedRoomId("");
+      else if (isAddingRoom) setIsAddingRoom(false);
+      else if (isEditingHouse) setIsEditingHouse(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedRoomId, isAddingRoom, isEditingHouse, confirmState.isOpen]);
+
   const fetchRooms = async (houseId) => {
     if (!houseId) return;
-    const q = query(collection(db, 'rooms'), where('houseId', '==', houseId));
-    const snapshot = await getDocs(q);
-    const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    setRooms(data);
+    setLoadingRooms(true);
+    try {
+      const q = query(collection(db, "rooms"), where("houseId", "==", houseId));
+      const snapshot = await getDocs(q);
+      const data = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setRooms(data);
+    } catch (error) {
+      console.error("Lỗi tải danh sách phòng:", error);
+    } finally {
+      setLoadingRooms(false);
+    }
   };
 
   useEffect(() => {
     if (!selectedHouseId) return;
-    const house = houses.find(h => h.id === selectedHouseId);
+    const house = houses.find((h) => h.id === selectedHouseId);
     if (house) {
       setHouseForm({
-        tenNhaTro: house.tenNhaTro || '',
-        phiRac: house.phiRac ?? '',
-        phiInternet: house.phiInternet ?? '',
-        giaDien: house.giaDien ?? '',
-        giaNuoc: house.giaNuoc ?? '',
-        ngayTinhTien: house.ngayTinhTien ?? ''
+        tenNhaTro: house.tenNhaTro || "",
+        phiRac: house.phiRac ?? "",
+        phiInternet: house.phiInternet ?? "",
+        giaDien: house.giaDien ?? "",
+        giaNuoc: house.giaNuoc ?? "",
+        ngayTinhTien: house.ngayTinhTien ?? "",
       });
     }
     fetchRooms(selectedHouseId);
-    setSelectedRoomId('');
+    setSelectedRoomId("");
     setIsAddingRoom(false);
+    setIsEditingHouse(false);
   }, [selectedHouseId, houses]);
+
+  const selectedHouse = houses.find((h) => h.id === selectedHouseId) || null;
 
   const handleSelectRoom = (roomId) => {
     setSelectedRoomId(roomId);
     setIsAddingRoom(false);
-    const room = rooms.find(r => r.id === roomId);
+    setIsEditingHouse(false);
+    const room = rooms.find((r) => r.id === roomId);
     if (room) {
       setRoomForm({
-        soPhong: room.soPhong ?? '',
-        giaPhong: room.giaPhong ?? '',
-        chiSoDienCu: room.chiSoDienCu ?? '',
-        chiSoNuocCu: room.chiSoNuocCu ?? '',
+        soPhong: room.soPhong ?? "",
+        giaPhong: room.giaPhong ?? "",
+        chiSoDienCu: room.chiSoDienCu ?? "",
+        chiSoNuocCu: room.chiSoNuocCu ?? "",
         khongInternet: room.khongInternet || false,
-        tenKhach: room.tenKhach || '',
-        soDienThoai: room.soDienThoai || '',
-        ngayVaoO: room.ngayVaoO || '',
-        trangThai: room.trangThai || (room.tenKhach ? 'occupied' : 'vacant'),
-        tienCoc: room.tienCoc ?? '',
-        soNguoi: room.soNguoi ?? ''
+        tenKhach: room.tenKhach || "",
+        soDienThoai: room.soDienThoai || "",
+        cccd: room.cccd || "",
+        ghiChu: room.ghiChu || "",
+        ngayVaoO: room.ngayVaoO || "",
+        trangThai: room.trangThai || (room.tenKhach ? "occupied" : "vacant"),
+        tienCoc: room.tienCoc ?? "",
+        soNguoi: room.soNguoi ?? "",
       });
     }
   };
 
-  // --- ACTIONS NHÀ ---
   const handleUpdateHouse = async () => {
-    showConfirm({
-      title: "Cập nhật nhà trọ",
-      message: "Cập nhật thông tin nhà trọ?",
-      confirmText: "Cập nhật",
-      variant: "primary",
-      onConfirm: async () => {
-        hideConfirm();
-        try {
-          setLoadingHouse(true);
-          await updateDoc(doc(db, 'boarding_houses', selectedHouseId), {
-            tenNhaTro: houseForm.tenNhaTro.trim(),
-            phiRac: Number(unformatCurrency(houseForm.phiRac)) || 0,
-            phiInternet: Number(unformatCurrency(houseForm.phiInternet)) || 0,
-            giaDien: Number(unformatCurrency(houseForm.giaDien)) || 0,
-            giaNuoc: Number(unformatCurrency(houseForm.giaNuoc)) || 0,
-            ngayTinhTien: parseInt(houseForm.ngayTinhTien, 10) || 1
-          });
-          toast.success('Đã lưu cấu hình!');
-          refetchHouses();
-        } catch (error) {
-          toast.error('Lỗi khi lưu.');
-          console.error(error);
-        } finally {
-          setLoadingHouse(false);
-        }
-      }
-    });
+    if (!houseForm.tenNhaTro.trim()) {
+      toast.warning("Vui lòng nhập tên nhà trọ.");
+      return;
+    }
+    try {
+      setLoadingHouse(true);
+      await updateDoc(doc(db, "boarding_houses", selectedHouseId), {
+        tenNhaTro: houseForm.tenNhaTro.trim(),
+        phiRac: Number(unformatCurrency(houseForm.phiRac)) || 0,
+        phiInternet: Number(unformatCurrency(houseForm.phiInternet)) || 0,
+        giaDien: Number(unformatCurrency(houseForm.giaDien)) || 0,
+        giaNuoc: Number(unformatCurrency(houseForm.giaNuoc)) || 0,
+        ngayTinhTien: parseInt(houseForm.ngayTinhTien, 10) || 1,
+      });
+      toast.success("Đã lưu cấu hình nhà trọ!");
+      setIsEditingHouse(false);
+      refetchHouses();
+    } catch (error) {
+      toast.error("Lỗi khi lưu cấu hình.");
+      console.error(error);
+    } finally {
+      setLoadingHouse(false);
+    }
   };
 
   const handleDeleteHouse = async () => {
     showConfirm({
       title: "Xóa nhà trọ",
-      message: "CẢNH BÁO: Xóa nhà trọ sẽ xóa vĩnh viễn tất cả phòng và hóa đơn!\nBạn chắc chắn chứ?",
+      message:
+        "Xóa nhà trọ sẽ xóa vĩnh viễn toàn bộ danh sách phòng và lịch sử hóa đơn thuộc nhà trọ này. Bạn có chắc chắn muốn xóa?",
       confirmText: "Xóa vĩnh viễn",
       variant: "danger",
       onConfirm: async () => {
@@ -131,69 +189,67 @@ function ManageBoardingHouse() {
           setLoadingHouse(true);
           const batch = createChunkedBatch();
 
-          const qRooms = query(collection(db, 'rooms'), where('houseId', '==', selectedHouseId));
+          const qRooms = query(collection(db, "rooms"), where("houseId", "==", selectedHouseId));
           const roomSnapshot = await getDocs(qRooms);
-          roomSnapshot.forEach(d => batch.delete(d.ref));
+          roomSnapshot.forEach((d) => batch.delete(d.ref));
 
-          const qBills = query(collection(db, 'bills'), where('houseId', '==', selectedHouseId));
+          const qBills = query(collection(db, "bills"), where("houseId", "==", selectedHouseId));
           const billSnapshot = await getDocs(qBills);
-          billSnapshot.forEach(d => batch.delete(d.ref));
+          billSnapshot.forEach((d) => batch.delete(d.ref));
 
-          batch.delete(doc(db, 'boarding_houses', selectedHouseId));
+          batch.delete(doc(db, "boarding_houses", selectedHouseId));
 
           await batch.commit();
-          setHouses(houses.filter(h => h.id !== selectedHouseId));
-          setSelectedHouseId('');
+          const remaining = houses.filter((h) => h.id !== selectedHouseId);
+          setHouses(remaining);
+          setSelectedHouseId(remaining[0]?.id || "");
           setRooms([]);
-          toast.success('Đã xóa nhà trọ thành công!');
+          setIsEditingHouse(false);
+          toast.success("Đã xóa nhà trọ!");
         } catch (err) {
-          toast.error('Lỗi khi xóa.');
+          toast.error("Lỗi khi xóa nhà trọ.");
           console.error(err);
         } finally {
           setLoadingHouse(false);
         }
-      }
+      },
     });
   };
 
-  // --- ACTIONS PHÒNG ---
   const handleUpdateRoom = async () => {
-    showConfirm({
-      title: "Cập nhật phòng",
-      message: "Cập nhật thông tin phòng này?",
-      confirmText: "Cập nhật",
-      variant: "primary",
-      onConfirm: async () => {
-        hideConfirm();
-        try {
-          setLoadingRoom(true);
-          await updateDoc(doc(db, 'rooms', selectedRoomId), {
-            ...roomForm,
-            giaPhong: Number(unformatCurrency(roomForm.giaPhong)) || 0,
-            chiSoDienCu: parseFloat(roomForm.chiSoDienCu) || 0,
-            chiSoNuocCu: parseFloat(roomForm.chiSoNuocCu) || 0,
-            tienCoc: Number(unformatCurrency(roomForm.tienCoc)) || 0,
-            soNguoi: parseInt(roomForm.soNguoi, 10) || 0,
-            trangThai: ['occupied', 'vacant', 'maintenance'].includes(roomForm.trangThai) ? roomForm.trangThai : 'vacant',
-            tenKhach: (roomForm.tenKhach || '').trim(),
-            soDienThoai: (roomForm.soDienThoai || '').trim()
-          });
-          toast.success('Đã cập nhật phòng!');
-          fetchRooms(selectedHouseId);
-        } catch (error) {
-          toast.error('Lỗi khi lưu phòng.');
-          console.error(error);
-        } finally {
-          setLoadingRoom(false);
-        }
-      }
-    });
+    try {
+      setLoadingRoom(true);
+      await updateDoc(doc(db, "rooms", selectedRoomId), {
+        ...roomForm,
+        giaPhong: Number(unformatCurrency(roomForm.giaPhong)) || 0,
+        chiSoDienCu: parseFloat(roomForm.chiSoDienCu) || 0,
+        chiSoNuocCu: parseFloat(roomForm.chiSoNuocCu) || 0,
+        tienCoc: Number(unformatCurrency(roomForm.tienCoc)) || 0,
+        soNguoi: parseInt(roomForm.soNguoi, 10) || 0,
+        trangThai: ["occupied", "vacant", "maintenance"].includes(roomForm.trangThai)
+          ? roomForm.trangThai
+          : "vacant",
+        tenKhach: (roomForm.tenKhach || "").trim(),
+        soDienThoai: (roomForm.soDienThoai || "").trim(),
+        cccd: (roomForm.cccd || "").trim(),
+        ghiChu: (roomForm.ghiChu || "").trim(),
+      });
+      toast.success(`Đã cập nhật phòng ${roomForm.soPhong}!`);
+      setSelectedRoomId("");
+      fetchRooms(selectedHouseId);
+    } catch (error) {
+      toast.error("Lỗi khi lưu thông tin phòng.");
+      console.error(error);
+    } finally {
+      setLoadingRoom(false);
+    }
   };
 
   const handleDeleteSingleRoom = async () => {
     showConfirm({
-      title: "Xóa phòng",
-      message: "CẢNH BÁO: Xóa phòng sẽ xóa luôn lịch sử hóa đơn của nó.\nTiếp tục?",
+      title: `Xóa phòng ${roomForm.soPhong}`,
+      message:
+        "Xóa phòng sẽ xóa toàn bộ lịch sử hóa đơn của phòng này và không thể hoàn tác. Bạn có chắc chắn muốn xóa?",
       confirmText: "Xóa phòng",
       variant: "danger",
       onConfirm: async () => {
@@ -201,14 +257,14 @@ function ManageBoardingHouse() {
         try {
           setLoadingRoom(true);
           const batch = createChunkedBatch();
-          const qBills = query(collection(db, 'bills'), where('roomId', '==', selectedRoomId));
+          const qBills = query(collection(db, "bills"), where("roomId", "==", selectedRoomId));
           const billSnapshot = await getDocs(qBills);
-          billSnapshot.forEach(d => batch.delete(d.ref));
-          batch.delete(doc(db, 'rooms', selectedRoomId));
+          billSnapshot.forEach((d) => batch.delete(d.ref));
+          batch.delete(doc(db, "rooms", selectedRoomId));
           await batch.commit();
 
-          toast.success("Đã xóa phòng!");
-          setSelectedRoomId('');
+          toast.success(`Đã xóa phòng ${roomForm.soPhong}!`);
+          setSelectedRoomId("");
           fetchRooms(selectedHouseId);
         } catch (error) {
           console.error(error);
@@ -216,44 +272,48 @@ function ManageBoardingHouse() {
         } finally {
           setLoadingRoom(false);
         }
-      }
+      },
     });
   };
 
-  const handleAddRoom = async () => {
+  const handleAddRoom = async (e) => {
+    e.preventDefault();
     if (!newRoomForm.soPhong || !newRoomForm.giaPhong) {
-      toast.warning("Vui lòng nhập số phòng và giá phòng");
+      toast.warning("Vui lòng nhập số phòng và giá phòng.");
       return;
     }
 
-    const isDuplicate = rooms.some(r => String(r.soPhong) === String(newRoomForm.soPhong));
+    const cleanRoomNo = String(newRoomForm.soPhong).trim();
+    const isDuplicate = rooms.some((r) => String(r.soPhong).trim() === cleanRoomNo);
     if (isDuplicate) {
-      toast.error(`Phòng ${newRoomForm.soPhong} đã tồn tại!`);
+      toast.error(`Phòng ${cleanRoomNo} đã tồn tại trong nhà trọ này!`);
       return;
     }
 
     try {
       setLoadingRoom(true);
-      await addDoc(collection(db, 'rooms'), {
+      await addDoc(collection(db, "rooms"), {
         houseId: selectedHouseId,
         ownerId: currentUser.uid,
-        soPhong: newRoomForm.soPhong,
+        soPhong: cleanRoomNo,
         giaPhong: Number(unformatCurrency(newRoomForm.giaPhong)) || 0,
         chiSoDienCu: parseFloat(newRoomForm.chiSoDien) || 0,
         chiSoNuocCu: parseFloat(newRoomForm.chiSoNuoc) || 0,
         khongInternet: false,
-        tenKhach: '',
-        soDienThoai: '',
-        ngayVaoO: '',
-        trangThai: 'vacant',
+        tenKhach: "",
+        soDienThoai: "",
+        cccd: "",
+        ghiChu: "",
+        ngayVaoO: "",
+        trangThai: "vacant",
         tienCoc: 0,
         soNguoi: 0,
-        createdAt: new Date()
+        createdAt: new Date(),
       });
 
-      toast.success("Thêm phòng thành công!");
+      toast.success(`Đã thêm phòng ${cleanRoomNo}!`);
       setIsAddingRoom(false);
-      setNewRoomForm({ soPhong: '', giaPhong: '', chiSoDien: '', chiSoNuoc: '' });
+      setNewRoomForm({ soPhong: "", giaPhong: "", chiSoDien: "", chiSoNuoc: "" });
       fetchRooms(selectedHouseId);
     } catch (error) {
       console.error(error);
@@ -264,74 +324,300 @@ function ManageBoardingHouse() {
   };
 
   return (
-    <>
-      <div className="section-card">
-        <div className="flex justify-center items-center mb-6">
-          <h2 className="page-title border-none mb-0">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8 text-primary inline-block mr-2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
-            </svg>
-            Quản lý & Cấu hình
-          </h2>
+    <div className="space-y-6">
+      {/* Header trang */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Quản lý nhà trọ & Phòng</h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Theo dõi tình trạng phòng, thông tin khách thuê và bảng giá dịch vụ
+          </p>
         </div>
+      </div>
 
-        <div className="mb-8">
-          <label className="form-label text-base mb-2">Chọn nhà trọ cần quản lý</label>
-          <select
-            className="form-input text-lg py-3 shadow-sm border-gray-300"
-            onChange={e => setSelectedHouseId(e.target.value)}
-            value={selectedHouseId}
-          >
-            <option value="">-- Chọn nhà trọ --</option>
-            {houses.map(h => <option key={h.id} value={h.id}>{h.tenNhaTro}</option>)}
-          </select>
-          {houses.length === 0 && (
-            <p className="text-sm text-gray-500 mt-2">
-              Bạn chưa có nhà trọ nào. Hãy vào menu <b>Tạo mới</b> để thêm.
+      {/* Thanh chọn nhà trọ & Cấu hình nhanh */}
+      <div className="section-card mb-0">
+        {loadingHouses ? (
+          <Skeleton.Table rows={2} cols={3} />
+        ) : houses.length === 0 ? (
+          <div className="text-center py-10">
+            <p className="text-sm font-medium text-slate-700 mb-3">
+              Bạn chưa tạo nhà trọ nào trong hệ thống.
             </p>
-          )}
-        </div>
+            <Link to="/create-house" className="btn btn-primary">
+              + Tạo nhà trọ đầu tiên
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="w-full md:max-w-sm">
+                <label className="form-label" htmlFor="manage-house-select">
+                  Nhà trọ đang xem
+                </label>
+                <select
+                  id="manage-house-select"
+                  className="form-input font-semibold"
+                  onChange={(e) => setSelectedHouseId(e.target.value)}
+                  value={selectedHouseId}
+                >
+                  <option value="">-- Chọn nhà trọ --</option>
+                  {houses.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.tenNhaTro}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-        {selectedHouseId && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {selectedHouseId && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setSelectedRoomId("");
+                      setIsAddingRoom(false);
+                      setIsEditingHouse(true);
+                    }}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.6} stroke="currentColor" className="w-4 h-4" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    </svg>
+                    Cấu hình đơn giá
+                  </Button>
+
+                  <Button
+                    variant="success"
+                    onClick={() => {
+                      setSelectedRoomId("");
+                      setIsEditingHouse(false);
+                      setIsAddingRoom(true);
+                    }}
+                  >
+                    + Thêm phòng mới
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Tóm tắt đơn giá nhà trọ đang chọn */}
+            {selectedHouse && (
+              <div className="flex flex-wrap gap-x-6 gap-y-2 pt-3.5 border-t border-slate-100 text-xs text-slate-600 tabular-nums">
+                <span>
+                  Điện: <b className="text-slate-900">{formatCurrency(selectedHouse.giaDien || 0)} đ/kWh</b>
+                </span>
+                <span>
+                  Nước: <b className="text-slate-900">{formatCurrency(selectedHouse.giaNuoc || 0)} đ/m³</b>
+                </span>
+                <span>
+                  Rác: <b className="text-slate-900">{formatCurrency(selectedHouse.phiRac || 0)} đ</b>
+                </span>
+                <span>
+                  Internet: <b className="text-slate-900">{formatCurrency(selectedHouse.phiInternet || 0)} đ</b>
+                </span>
+                <span>
+                  Ngày chốt sổ: <b className="text-slate-900">Ngày {selectedHouse.ngayTinhTien || 1}</b>
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Lưới thẻ phòng */}
+      {selectedHouseId && (
+        loadingRooms ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-6">
+            <Skeleton.Table rows={4} cols={4} />
+          </div>
+        ) : (
+          <RoomList
+            rooms={rooms}
+            selectedRoomId={selectedRoomId}
+            handleSelectRoom={handleSelectRoom}
+            onOpenAddRoom={() => setIsAddingRoom(true)}
+          />
+        )
+      )}
+
+      {/* Modal: Cấu hình nhà trọ */}
+      {isEditingHouse && selectedHouseId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="house-settings-modal-title"
+        >
+          <div
+            className="absolute inset-0 bg-slate-900/50 backdrop-blur-xs"
+            onClick={() => setIsEditingHouse(false)}
+          />
+          <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-100">
+              <div>
+                <h2 id="house-settings-modal-title" className="text-lg font-bold text-slate-900">
+                  Cấu hình nhà trọ
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Đơn giá điện, nước, phí dịch vụ áp dụng chung khi tính tiền
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEditingHouse(false)}
+                aria-label="Đóng cấu hình nhà trọ"
+                className="btn-icon-hover"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
             <HouseSettingsForm
               houseForm={houseForm}
               setHouseForm={setHouseForm}
               handleUpdateHouse={handleUpdateHouse}
               handleDeleteHouse={handleDeleteHouse}
               loadingHouse={loadingHouse}
+              onClose={() => setIsEditingHouse(false)}
             />
+          </div>
+        </div>
+      )}
 
-            <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm h-fit">
-              <RoomList
-                rooms={rooms}
-                selectedRoomId={selectedRoomId}
-                handleSelectRoom={handleSelectRoom}
-                isAddingRoom={isAddingRoom}
-                setIsAddingRoom={setIsAddingRoom}
-                newRoomForm={newRoomForm}
-                setNewRoomForm={setNewRoomForm}
-                handleAddRoom={handleAddRoom}
-                loadingRoom={loadingRoom}
+      {/* Modal: Thêm phòng mới */}
+      {isAddingRoom && selectedHouseId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-room-modal-title"
+        >
+          <div
+            className="absolute inset-0 bg-slate-900/50 backdrop-blur-xs"
+            onClick={() => setIsAddingRoom(false)}
+          />
+          <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6">
+            <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-100">
+              <h2 id="add-room-modal-title" className="text-lg font-bold text-slate-900">
+                Thêm phòng mới
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsAddingRoom(false)}
+                aria-label="Đóng hộp thoại thêm phòng"
+                className="btn-icon-hover"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <form onSubmit={handleAddRoom} className="space-y-4">
+              <Input
+                label="Số / Tên phòng"
+                placeholder="VD: 101"
+                value={newRoomForm.soPhong}
+                onChange={(e) => setNewRoomForm({ ...newRoomForm, soPhong: e.target.value })}
+                required
               />
 
-              {selectedRoomId && (
-                <RoomForm
-                  roomForm={roomForm}
-                  setRoomForm={setRoomForm}
-                  handleUpdateRoom={handleUpdateRoom}
-                  handleDeleteSingleRoom={handleDeleteSingleRoom}
-                  loadingRoom={loadingRoom}
-                />
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+              <CurrencyInput
+                label="Giá phòng (VNĐ/tháng)"
+                placeholder="VD: 3,000,000"
+                value={newRoomForm.giaPhong}
+                onChange={(e) => setNewRoomForm({ ...newRoomForm, giaPhong: e.target.value })}
+                required
+              />
 
-      {/* Confirm Modal */}
+              <div className="grid grid-cols-2 gap-4">
+                <Input
+                  label="Điện đầu vào (kWh)"
+                  type="number"
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={newRoomForm.chiSoDien}
+                  onChange={(e) => setNewRoomForm({ ...newRoomForm, chiSoDien: e.target.value })}
+                  className="!mb-0"
+                />
+                <Input
+                  label="Nước đầu vào (m³)"
+                  type="number"
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={newRoomForm.chiSoNuoc}
+                  onChange={(e) => setNewRoomForm({ ...newRoomForm, chiSoNuoc: e.target.value })}
+                  className="!mb-0"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+                <Button variant="secondary" onClick={() => setIsAddingRoom(false)}>
+                  Hủy
+                </Button>
+                <Button type="submit" variant="success" disabled={loadingRoom}>
+                  {loadingRoom ? "Đang thêm..." : "Tạo phòng"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal / Drawer: Chỉnh sửa chi tiết phòng & khách thuê */}
+      {selectedRoomId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-end sm:justify-center p-0 sm:p-4 animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-room-modal-title"
+        >
+          <div
+            className="absolute inset-0 bg-slate-900/50 backdrop-blur-xs"
+            onClick={() => setSelectedRoomId("")}
+          />
+          <div className="relative bg-white sm:rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex items-center justify-center bg-primary/10 text-primary font-extrabold px-3 py-1 rounded-xl text-base tabular-nums">
+                  P.{roomForm.soPhong}
+                </span>
+                <div>
+                  <h2 id="edit-room-modal-title" className="text-lg font-bold text-slate-900">
+                    Chi tiết phòng & Khách thuê
+                  </h2>
+                  <p className="text-xs text-slate-500">{selectedHouse?.tenNhaTro}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedRoomId("")}
+                aria-label="Đóng cửa sổ chỉnh sửa phòng"
+                className="btn-icon-hover"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <RoomForm
+              roomForm={roomForm}
+              setRoomForm={setRoomForm}
+              handleUpdateRoom={handleUpdateRoom}
+              handleDeleteSingleRoom={handleDeleteSingleRoom}
+              loadingRoom={loadingRoom}
+              onClose={() => setSelectedRoomId("")}
+            />
+          </div>
+        </div>
+      )}
+
       <ConfirmModal {...confirmState} onCancel={hideConfirm} />
-    </>
+    </div>
   );
 }
 

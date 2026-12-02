@@ -158,6 +158,7 @@ function AdminDashboard() {
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div className="relative inline-block group-hover:scale-105 transition-transform duration-200">
                         <select
+                          aria-label={`Phân quyền cho ${user.email}`}
                           value={user.role || 'user'}
                           onChange={(e) => handleUpdateRole(user.id, e.target.value)}
                           className={`appearance-none cursor-pointer pl-4 pr-8 py-1.5 rounded-full text-xs font-bold border focus:outline-none focus:ring-2 focus:ring-offset-1 transition-all shadow-sm
@@ -183,8 +184,10 @@ function AdminDashboard() {
                     {/* ACTION DELETE */}
                     <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
                       <button
+                        type="button"
                         onClick={() => handleDeleteUser(user.id)}
-                        className="text-red-500 bg-red-50 hover:bg-red-100 hover:text-red-700 p-2 rounded-lg transition-colors"
+                        aria-label={`Xóa người dùng ${user.email}`}
+                        className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center text-red-600 bg-red-50 hover:bg-red-100 hover:text-red-700 p-2 rounded-xl transition-colors cursor-pointer"
                         title="Xóa người dùng này"
                       >
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">

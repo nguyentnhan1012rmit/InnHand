@@ -197,8 +197,9 @@ function CreateBoardingHouse() {
       <form onSubmit={handleSubmit}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
           <div className="form-group">
-            <label className="form-label">Tên nhà trọ <span className="text-red-500">*</span></label>
+            <label htmlFor="house-name-input" className="form-label">Tên nhà trọ <span className="text-red-500">*</span></label>
             <input
+              id="house-name-input"
               type="text"
               value={tenNhaTro}
               onChange={(e) => setTenNhaTro(e.target.value)}
@@ -209,14 +210,15 @@ function CreateBoardingHouse() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Số lượng phòng <span className="text-red-500">*</span></label>
+            <label htmlFor="room-count-input" className="form-label">Số lượng phòng <span className="text-red-500">*</span></label>
             <input
+              id="room-count-input"
               type="number"
               value={soPhong || ""}
               onChange={handleSoPhongChange}
               min="1"
               max="200"
-              className="form-input max-w-[150px]"
+              className="form-input max-w-[160px] tabular-nums"
               placeholder="Nhập số phòng..."
               required
             />
@@ -263,14 +265,15 @@ function CreateBoardingHouse() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Ngày chốt tiền</label>
+            <label htmlFor="billing-day-input" className="form-label">Ngày chốt tiền</label>
             <input
+              id="billing-day-input"
               type="number"
               value={ngayTinhTien}
               onChange={(e) => setNgayTinhTien(e.target.value)}
               min="1"
               max="31"
-              className="form-input max-w-[100px]"
+              className="form-input max-w-[120px] tabular-nums"
               placeholder="VD: 15"
             />
           </div>
@@ -313,34 +316,37 @@ function CreateBoardingHouse() {
                   </div>
 
                   <div className="mb-2">
-                    <label className="block text-[10px] text-gray-400 font-medium mb-0.5">Giá thuê</label>
+                    <label htmlFor={`room-price-${index}`} className="block text-[11px] text-slate-500 font-medium mb-0.5">Giá thuê</label>
                     <input
+                      id={`room-price-${index}`}
                       type="text"
                       value={formatCurrency(phong.gia)}
                       onChange={(e) => updateRoomData(index, 'gia', unformatCurrency(e.target.value))}
-                      className="form-input py-1 text-sm h-8 w-full"
+                      className="form-input !min-h-[38px] !py-1.5 text-sm w-full tabular-nums"
                       placeholder="Giá..."
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] text-gray-400 font-medium mb-0.5">Điện đầu vào</label>
+                      <label htmlFor={`room-elec-${index}`} className="block text-[11px] text-slate-500 font-medium mb-0.5">Điện đầu vào</label>
                       <input
+                        id={`room-elec-${index}`}
                         type="number"
                         value={phong.chiSoDien}
                         onChange={(e) => updateRoomData(index, 'chiSoDien', e.target.value)}
-                        className="form-input py-1 text-xs h-7 w-full px-1"
+                        className="form-input !min-h-[36px] !py-1 text-xs w-full !px-2 tabular-nums"
                         placeholder="0"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] text-gray-400 font-medium mb-0.5">Nước đầu vào</label>
+                      <label htmlFor={`room-water-${index}`} className="block text-[11px] text-slate-500 font-medium mb-0.5">Nước đầu vào</label>
                       <input
+                        id={`room-water-${index}`}
                         type="number"
                         value={phong.chiSoNuoc}
                         onChange={(e) => updateRoomData(index, 'chiSoNuoc', e.target.value)}
-                        className="form-input py-1 text-xs h-7 w-full px-1"
+                        className="form-input !min-h-[36px] !py-1 text-xs w-full !px-2 tabular-nums"
                         placeholder="0"
                       />
                     </div>

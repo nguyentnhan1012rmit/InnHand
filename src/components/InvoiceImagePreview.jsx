@@ -21,15 +21,15 @@ function InvoiceImagePreview({ bill, houseName, billingInfo }) {
     chiSoDienMoi,
     chiSoNuocCu,
     chiSoNuocMoi,
-    status,
     tenKhach,
   } = bill;
-
-  const isPaid = status === "paid";
 
   const giaDien = houseName ? houseName.giaDien : 0;
   const giaNuoc = houseName ? houseName.giaNuoc : 0;
   const tenNha = houseName ? houseName.tenNhaTro : "";
+
+  const soDien = Math.max(0, (Number(chiSoDienMoi) || 0) - (Number(chiSoDienCu) || 0));
+  const soNuoc = Math.max(0, (Number(chiSoNuocMoi) || 0) - (Number(chiSoNuocCu) || 0));
 
   // Ưu tiên mã VietQR động (kèm số tiền + nội dung), fallback ảnh QR tĩnh
   const transferNote = `P${soPhong} T${thang}/${nam}`;
@@ -41,7 +41,7 @@ function InvoiceImagePreview({ bill, houseName, billingInfo }) {
     amount: tongTien,
     addInfo: transferNote,
   });
-  // State xử lý lỗi ảnh QR (tự động fallback sang ảnh QR tĩnh nếu VietQR động lỗi mạng)
+
   const [failedUrls, setFailedUrls] = useState({});
   const activeQrUrl =
     dynamicQrUrl && !failedUrls[dynamicQrUrl]
@@ -53,145 +53,168 @@ function InvoiceImagePreview({ bill, houseName, billingInfo }) {
   const imgError = Boolean((dynamicQrUrl || qrCodeUrl) && !activeQrUrl);
 
   return (
-    // Container: Giảm padding xuống p-6 cho gọn, width 550px
-    <div className="relative bg-white w-[550px] mx-auto p-6 font-sans text-gray-800 border border-gray-100 shadow-sm">
-
-      {/* Con dấu trạng thái thanh toán */}
-      <div
-        className={`absolute top-5 right-5 rotate-12 border-2 rounded-md px-2 py-0.5 text-[11px] font-extrabold tracking-wider uppercase ${isPaid ? "border-emerald-600 text-emerald-600" : "border-amber-500 text-amber-600"}`}
-      >
-        {isPaid ? "Đã thanh toán" : "Chưa thanh toán"}
+    <div className="relative bg-white w-[560px] mx-auto p-7 font-sans text-slate-800 border border-slate-200">
+      {/* Header biên lai */}
+      <div className="flex items-start justify-between pb-5 mb-5 border-b-2 border-slate-900">
+        <div>
+          <p className="text-xs font-semibold text-slate-500">{tenNha || "Nhà trọ"}</p>
+          <h1 className="text-2xl font-extrabold text-primary tracking-tight mt-0.5">
+            PHIẾU BÁO TIỀN PHÒNG
+          </h1>
+          <p className="text-xs font-medium text-slate-500 mt-1">
+            Kỳ thanh toán: Tháng {thang}/{nam}
+          </p>
+        </div>
+        <div className="text-right bg-primary/5 border border-primary/20 rounded-xl px-4 py-2">
+          <span className="block text-[11px] font-semibold text-slate-500">Phòng số</span>
+          <span className="text-2xl font-extrabold text-primary tabular-nums leading-tight">
+            {soPhong}
+          </span>
+        </div>
       </div>
 
-      {/* 1. Header */}
-      <div className="text-center mb-4">
-        <h1 className="text-2xl font-bold text-blue-800 uppercase tracking-wide">PHIẾU TÍNH TIỀN</h1>
-        <p className="text-gray-500 font-medium text-xs mt-1">Tháng {thang} năm {nam}</p>
-        <div className="border-b border-dashed border-gray-300 w-2/3 mx-auto mt-3"></div>
-      </div>
-
-      {/* 2. Box Thông Tin: 2 dòng thẳng hàng */}
-      <div className="bg-gray-50 rounded-lg p-4 mb-6">
-        <div className="flex justify-between items-center mb-2">
-          <span className="text-gray-500 font-semibold text-sm">Nhà trọ:</span>
-          <span className="text-gray-900 font-bold text-base">{tenNha}</span>
+      {tenKhach && (
+        <div className="mb-4 px-3.5 py-2.5 bg-slate-50 rounded-lg border border-slate-200/80 flex justify-between items-center text-sm">
+          <span className="text-slate-500 font-medium">Khách thuê</span>
+          <span className="font-bold text-slate-900">{tenKhach}</span>
         </div>
-        <div className="flex justify-between items-center">
-          <span className="text-gray-500 font-semibold text-sm">Phòng số:</span>
-          <span className="text-2xl font-bold text-blue-700">{soPhong}</span>
-        </div>
-        {tenKhach && (
-          <div className="flex justify-between items-center mt-2 pt-2 border-t border-gray-200/70">
-            <span className="text-gray-500 font-semibold text-sm">Khách thuê:</span>
-            <span className="text-gray-800 font-semibold text-sm">{tenKhach}</span>
-          </div>
-        )}
-      </div>
+      )}
 
-      {/* 3. Bảng chi tiết: Giảm khoảng cách các dòng */}
-      <div className="space-y-3 mb-6 text-sm px-1">
-        {/* Tiền phòng */}
-        <div className="flex justify-between items-end border-b border-gray-100 pb-1">
-          <span className="font-medium text-gray-600">Tiền phòng</span>
-          <span className="font-bold text-gray-900 text-base">{formatCurrency(tienPhong)} đ</span>
-        </div>
+      {/* Bảng chi tiết khoản thu */}
+      <table className="w-full text-sm mb-5 border-collapse">
+        <thead>
+          <tr className="border-b border-slate-300 text-xs text-slate-500">
+            <th className="py-2 text-left font-semibold">Khoản mục</th>
+            <th className="py-2 text-left font-semibold">Chi tiết chỉ số / Đơn giá</th>
+            <th className="py-2 text-right font-semibold">Thành tiền</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          <tr>
+            <td className="py-2.5 font-medium text-slate-800">Tiền phòng</td>
+            <td className="py-2.5 text-xs text-slate-500">Theo tháng</td>
+            <td className="py-2.5 text-right font-semibold text-slate-900 tabular-nums">
+              {formatCurrency(tienPhong)} đ
+            </td>
+          </tr>
 
-        {/* Dịch vụ cố định */}
-        <div className="flex justify-between items-end border-b border-gray-100 pb-1">
-          <span className="font-medium text-gray-600">Tiền rác</span>
-          <span className="font-medium text-gray-900">{formatCurrency(tienRac)} đ</span>
-        </div>
-        <div className="flex justify-between items-end border-b border-gray-100 pb-1">
-          <span className="font-medium text-gray-600">Tiền Internet</span>
-          <span className="font-medium text-gray-900">{formatCurrency(tienInternet)} đ</span>
-        </div>
+          <tr>
+            <td className="py-2.5 font-medium text-slate-800">Tiền điện</td>
+            <td className="py-2.5 text-xs text-slate-600 tabular-nums">
+              <div>Mới: <b>{chiSoDienMoi}</b> − Cũ: <b>{chiSoDienCu}</b> = <b className="text-primary">{soDien} kWh</b></div>
+              <div className="text-slate-400">Đơn giá: {formatCurrency(giaDien)} đ/kWh</div>
+            </td>
+            <td className="py-2.5 text-right font-semibold text-slate-900 tabular-nums">
+              {formatCurrency(tienDien)} đ
+            </td>
+          </tr>
 
-        {/* Điện - Căn trái sát lề */}
-        <div className="border-b border-gray-100 pb-2">
-          <div className="flex justify-between items-center mb-1">
-            <span className="font-medium text-gray-700">Tiền điện <span className="text-gray-400 font-normal text-xs">({formatCurrency(giaDien)}/kWh)</span></span>
-            <span className="font-medium text-gray-900">{formatCurrency(tienDien)} đ</span>
-          </div>
-          {/* Sát lề trái */}
-          <div className="text-left border-l-2 border-blue-200 pl-2 ml-0.5 text-xs text-gray-500">
-            <div>Mới: {chiSoDienMoi} - Cũ: {chiSoDienCu}</div>
-            <div className="text-blue-600 font-medium mt-0.5">Sử dụng: {chiSoDienMoi - chiSoDienCu} kWh</div>
-          </div>
-        </div>
+          <tr>
+            <td className="py-2.5 font-medium text-slate-800">Tiền nước</td>
+            <td className="py-2.5 text-xs text-slate-600 tabular-nums">
+              <div>Mới: <b>{chiSoNuocMoi}</b> − Cũ: <b>{chiSoNuocCu}</b> = <b className="text-primary">{soNuoc} m³</b></div>
+              <div className="text-slate-400">Đơn giá: {formatCurrency(giaNuoc)} đ/m³</div>
+            </td>
+            <td className="py-2.5 text-right font-semibold text-slate-900 tabular-nums">
+              {formatCurrency(tienNuoc)} đ
+            </td>
+          </tr>
 
-        {/* Nước - Căn trái sát lề */}
-        <div className="border-b border-gray-100 pb-2">
-          <div className="flex justify-between items-center mb-1">
-            <span className="font-medium text-gray-700">Tiền nước <span className="text-gray-400 font-normal text-xs">({formatCurrency(giaNuoc)}/m³)</span></span>
-            <span className="font-medium text-gray-900">{formatCurrency(tienNuoc)} đ</span>
-          </div>
-          {/* Sát lề trái */}
-          <div className="text-left border-l-2 border-blue-200 pl-2 ml-0.5 text-xs text-gray-500">
-            <div>Mới: {chiSoNuocMoi} - Cũ: {chiSoNuocCu}</div>
-            <div className="text-blue-600 font-medium mt-0.5">Sử dụng: {chiSoNuocMoi - chiSoNuocCu} m³</div>
-          </div>
-        </div>
+          <tr>
+            <td className="py-2.5 font-medium text-slate-800">Tiền rác</td>
+            <td className="py-2.5 text-xs text-slate-500">Phí vệ sinh hàng tháng</td>
+            <td className="py-2.5 text-right font-semibold text-slate-900 tabular-nums">
+              {formatCurrency(tienRac)} đ
+            </td>
+          </tr>
 
-        {/* Điều chỉnh */}
-        {adjustmentAmount !== 0 && (
-          <div className="flex justify-between items-center border-b border-gray-100 pb-1">
-            <span className="font-medium text-orange-500 italic">{adjustmentNote}</span>
-            <span className="font-bold text-orange-500">{formatCurrency(adjustmentAmount)} đ</span>
-          </div>
-        )}
-      </div>
+          <tr>
+            <td className="py-2.5 font-medium text-slate-800">Internet</td>
+            <td className="py-2.5 text-xs text-slate-500">
+              {Number(tienInternet) > 0 ? "Phí mạng hàng tháng" : "Không sử dụng / Miễn phí"}
+            </td>
+            <td className="py-2.5 text-right font-semibold text-slate-900 tabular-nums">
+              {formatCurrency(tienInternet)} đ
+            </td>
+          </tr>
 
-      {/* 4. Footer */}
-      <div className="border-t-2 border-gray-800 pt-4 flex justify-between items-end">
-
-        {/* Left: Payment Info (QR + Bank) */}
-        <div className="flex items-start gap-4">
-          {/* QR Code */}
-          <div className="flex flex-col items-center gap-1">
-            <div className="w-28 h-28 border border-gray-200 p-1 rounded bg-white shadow-sm flex items-center justify-center relative overflow-hidden">
-              {activeQrUrl && !isPaid ? (
-                <img
-                  src={activeQrUrl}
-                  alt="QR"
-                  crossOrigin={isUsingDynamic ? "anonymous" : undefined}
-                  className="w-full h-full object-contain"
-                  onError={() => setFailedUrls((prev) => ({ ...prev, [activeQrUrl]: true }))}
-                />
-              ) : imgError && !isPaid ? (
-                <div className="bg-gray-50 w-full h-full flex flex-col items-center justify-center text-center p-2">
-                  <span className="text-[10px] text-red-400 font-bold">Lỗi ảnh</span>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center text-center p-2 bg-gray-50 w-full h-full">
-                  <span className={`text-[9px] ${isPaid ? "text-emerald-600 font-bold" : "text-gray-400"}`}>{isPaid ? "Đã thu" : "No QR"}</span>
-                </div>
-              )}
-            </div>
-            <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">{isUsingDynamic ? "VietQR" : "Quét mã"}</span>
-          </div>
-
-          {/* Bank Info (Small) */}
-          {(bankName || bankAccount) && (
-            <div className="flex flex-col text-[10px] text-gray-600 space-y-1 mt-1 max-w-[140px]">
-              <span className="font-bold text-gray-800 uppercase border-b border-gray-300 pb-0.5 mb-0.5 inline-block w-full">Chuyển khoản</span>
-              {bankName && <div className="break-words"><span className="font-semibold text-gray-700">NH:</span> {bankName}</div>}
-              {bankAccount && <div className="break-words"><span className="font-semibold text-gray-700">STK:</span> <span className="font-bold text-blue-800">{bankAccount}</span></div>}
-              {bankHolder && <div className="break-words"><span className="font-semibold text-gray-700">CTK:</span> <span className="uppercase">{bankHolder}</span></div>}
-              <div className="break-words"><span className="font-semibold text-gray-700">ND:</span> <span className="font-bold">{transferNote}</span></div>
-            </div>
+          {Number(adjustmentAmount) !== 0 && (
+            <tr>
+              <td className="py-2.5 font-medium text-amber-700">Điều chỉnh</td>
+              <td className="py-2.5 text-xs text-amber-700 italic">{adjustmentNote || "Phụ thu / Giảm trừ"}</td>
+              <td className={`py-2.5 text-right font-bold tabular-nums ${Number(adjustmentAmount) > 0 ? "text-amber-700" : "text-emerald-700"}`}>
+                {Number(adjustmentAmount) > 0 ? `+${formatCurrency(adjustmentAmount)}` : formatCurrency(adjustmentAmount)} đ
+              </td>
+            </tr>
           )}
-        </div>
+        </tbody>
+      </table>
 
-        {/* Right: Tổng tiền */}
-        <div className="text-right">
-          <div className="flex items-baseline justify-end gap-2">
-            <span className="text-base font-bold text-gray-800 uppercase">TỔNG CỘNG:</span>
-            <span className="text-3xl font-bold text-red-600 leading-none">{formatCurrency(tongTien)}</span>
-          </div>
-          <p className="text-[11px] text-gray-400 italic mt-1">{isPaid ? "(Cảm ơn bạn đã thanh toán)" : "(Vui lòng thanh toán đúng hạn)"}</p>
-        </div>
+      {/* Tổng cộng nổi bật */}
+      <div className="bg-slate-900 text-white rounded-xl px-5 py-3.5 mb-5 flex items-center justify-between">
+        <span className="text-sm font-semibold">Tổng tiền thanh toán</span>
+        <span className="text-2xl font-extrabold tabular-nums tracking-tight">
+          {formatCurrency(tongTien)} đ
+        </span>
       </div>
 
+      {/* Footer: QR & Thông tin chuyển khoản */}
+      {(activeQrUrl || imgError || bankName || bankAccount) && (
+        <div className="pt-4 border-t border-dashed border-slate-300 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            {(activeQrUrl || imgError) && (
+              <div className="flex flex-col items-center gap-1 shrink-0">
+                <div className="w-28 h-28 border border-slate-200 p-1.5 rounded-lg bg-white flex items-center justify-center overflow-hidden">
+                  {activeQrUrl ? (
+                    <img
+                      src={activeQrUrl}
+                      alt="Mã QR chuyển khoản"
+                      crossOrigin={isUsingDynamic ? "anonymous" : undefined}
+                      className="w-full h-full object-contain"
+                      onError={() => setFailedUrls((prev) => ({ ...prev, [activeQrUrl]: true }))}
+                    />
+                  ) : (
+                    <span className="text-[10px] text-red-500 font-semibold text-center px-1">
+                      Không tải được QR
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] text-slate-500 font-semibold">
+                  {isUsingDynamic ? "Quét VietQR tự điền tiền" : "Quét mã thanh toán"}
+                </span>
+              </div>
+            )}
+
+            {(bankName || bankAccount) && (
+              <div className="text-xs text-slate-600 space-y-1">
+                <p className="font-bold text-slate-800 text-sm">Thông tin chuyển khoản</p>
+                {bankName && (
+                  <p>
+                    Ngân hàng: <b className="text-slate-900">{bankName}</b>
+                  </p>
+                )}
+                {bankAccount && (
+                  <p>
+                    Số TK: <b className="text-primary tabular-nums text-sm">{bankAccount}</b>
+                  </p>
+                )}
+                {bankHolder && (
+                  <p>
+                    Chủ TK: <b className="text-slate-900 uppercase">{bankHolder}</b>
+                  </p>
+                )}
+                <p>
+                  Nội dung: <b className="text-slate-900">{transferNote}</b>
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="text-right text-[11px] text-slate-400 max-w-[140px] leading-relaxed">
+            Vui lòng kiểm tra kỹ chỉ số và nội dung khi chuyển khoản.
+          </div>
+        </div>
+      )}
     </div>
   );
 }

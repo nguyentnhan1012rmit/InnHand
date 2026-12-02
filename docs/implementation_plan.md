@@ -231,52 +231,47 @@ Giao diện hiện tại mới dừng ở mức "chạy được chức năng" n
    ```
    *(Khi bấm vào một thẻ phòng, mở Drawer/Modal chỉnh sửa chi tiết phòng & khách thuê nhanh chóng).*
 
-2. **Màn hình Tính tiền (`/calculate`) — Bổ sung chế độ "Bảng Nhập Nhanh (Quick Grid)" & Trạng thái chốt sổ:**
-   - Hiển thị thanh tiến độ: `Đã chốt 8/12 phòng trong tháng 11/2026`.
-   - 3 chế độ linh hoạt:
-     1. **Bảng nhập nhanh (Mặc định khuyên dùng):** Bảng danh sách toàn bộ các phòng, gõ trực tiếp `Điện mới` và `Nước mới` trên từng dòng, tự động nhảy số tiền `Tổng cộng` ngay lập tức, bấm `Lưu tất cả` chỉ với 1 click!
-     2. **Nhập từng phòng:** Trong danh sách chọn phòng có đánh dấu `✓ Đã tính` hoặc `• Chưa tính`.
-     3. **Nhập từ file Excel:** Kéo thả file Excel như hiện tại.
+2. **Màn hình Tính tiền (`/calculate`) — Chế độ "Nhập trực tiếp" hợp nhất (Quick Grid + Nhập lẻ từng phòng) & Trạng thái chốt sổ:**
+   - Hiển thị thanh tiến độ: `Tiến độ chốt sổ tháng 11/2026: 8/12 phòng`.
+   - 2 chế độ tinh gọn, hợp lý:
+     1. **Nhập trực tiếp (Gộp Bảng nhập nhanh & Nhập tay làm 1):** Bảng danh sách toàn bộ các phòng, gõ trực tiếp `Điện mới` và `Nước mới` trên từng dòng (`Enter` nhảy dòng), tự động nhảy `Tổng cộng`, hỗ trợ mở rộng từng phòng để sửa `Điện cũ / Nước cũ`, nhập `Điều chỉnh`, xem bảng kê tạm tính chi tiết và **Lưu lẻ từng phòng** hoặc **Lưu tất cả** chỉ với 1 click!
+     2. **Nhập từ Excel:** Tải file mẫu và kéo thả file Excel.
 
 3. **Mẫu Hóa đơn (`InvoiceImagePreview.jsx`) — Thiết kế chuẩn biên lai hiện đại + VietQR động:**
-   - Bố cục rõ ràng có logo/tên nhà trọ, tên khách thuê (nếu có), kỳ thanh toán, bảng chi tiết có cột `Đơn giá x Số lượng = Thành tiền`, trạng thái thanh toán (`CHƯA THANH TOÁN` / `ĐÃ THANH TOÁN`), và mã QR tự động nhúng số tiền.
+   - Bố cục rõ ràng có tên nhà trọ, tên khách thuê (nếu có), kỳ thanh toán, bảng chi tiết chỉ số/đơn giá/thành tiền căn thẳng hàng (`tabular-nums`), và mã VietQR tự động nhúng đúng số tiền phòng (lược bỏ trạng thái thanh toán theo yêu cầu tinh gọn nghiệp vụ).
 
 ---
 
 ## 5. Tính Năng Cần Thêm (Product Roadmap)
 
-### Tính năng 1: Quản lý Trạng thái Thanh toán (Paid / Unpaid) & Công nợ
-- **Mô tả:** Mỗi hóa đơn (`bills`) có thêm trường `status: "unpaid" | "paid"` và `paidAt: Timestamp | null`.
-- **Giá trị:**
-  - Trong `InvoiceManager`, chủ trọ có thể bấm 1 nút để đổi trạng thái giữa `Chưa thu` (màu cam) và `Đã thu` (màu xanh), lọc hóa đơn theo trạng thái `Tất cả / Chưa thu / Đã thu`.
-  - Hiển thị 3 thẻ thống kê trên đầu trang Hóa đơn & Dashboard: **Tổng doanh thu dự kiến**, **Đã thu**, và **Còn phải thu (Công nợ)**.
+### ~~Tính năng 1: Quản lý Trạng thái Thanh toán (Paid / Unpaid) & Công nợ~~ *(Đã lược bỏ theo yêu cầu tinh gọn)*
+- Đã gỡ bỏ hoàn toàn trường `status` / `paidAt`, bộ lọc trạng thái thu tiền, con dấu thanh toán trên phiếu thu và các thẻ công nợ liên quan để giữ luồng xuất hóa đơn đơn giản, trực diện.
 
-### Tính năng 2: Tích hợp Mã QR Động (VietQR chuẩn Napas247)
-- **Mô tả:** Trong `Profile.jsx`, thay vì bắt người dùng nhập tên ngân hàng tự do và phải tự cắt ảnh QR tải lên, cung cấp danh sách chọn ngân hàng Việt Nam (mã BIN/tên viết tắt chuẩn VietQR như `VCB`, `MB`, `TCB`, `ACB`, `BIDV`, `CTG`, `VPB`, `TPB`...).
+### Tính năng 2: Tích hợp Mã QR Động (VietQR chuẩn Napas247 — Đầy đủ 72 Ngân hàng & Ví tại Việt Nam)
+- **Mô tả:** Trong `Profile.jsx`, cung cấp hộp chọn kèm ô tìm kiếm tức thì đầy đủ **72 ngân hàng và ví điện tử chuẩn VietQR tại Việt Nam** (bao gồm cả các ngân hàng mới đổi tên như `LPBank`, `BVBank - Bản Việt`, `VCBNeo`, `MBV`, `Vikki`, `PGBank`... cùng các ngân hàng quốc tế và ví `MoMo`, `ZaloPay`, `Viettel Money`, `VNPT Money`, `CAKE`, `Ubank`, `Timo`, `TNEX`).
 - **Giá trị:**
   - Tự động sinh URL VietQR động trên từng hóa đơn:
-    `https://img.vietqr.io/image/${bankBin}-${bankAccount}-compact2.png?amount=${tongTien}&addInfo=${encodeURIComponent(`P${soPhong} T${thang} ${nam}`)}&accountName=${encodeURIComponent(bankHolder)}`
-  - Khi khách thuê quét mã QR trên hóa đơn, ứng dụng ngân hàng tự động điền **đúng số tiền của phòng đó** và **nội dung chuyển khoản `P101 T11 2026`**! (Vẫn hỗ trợ ảnh QR tải lên thủ công làm phương án dự phòng).
+    `https://img.vietqr.io/image/${bankBin}-${bankAccount}-compact2.png?amount=${tongTien}&addInfo=${encodeURIComponent(`P${soPhong} T${thang}/${nam}`)}&accountName=${encodeURIComponent(bankHolder)}`
+  - Khi khách thuê quét mã QR trên hóa đơn, ứng dụng ngân hàng tự động điền **đúng số tiền của phòng đó** và **nội dung chuyển khoản `P101 T11/2026`**! (Vẫn hỗ trợ ảnh QR tải lên thủ công làm phương án dự phòng).
 
-### Tính năng 3: Bảng Nhập Nhanh Chỉ Số Trên Web (Inline Grid Billing)
-- **Mô tả:** Cho phép nhập chỉ số Điện mới / Nước mới / Điều chỉnh cho tất cả các phòng trên cùng một bảng giao diện web mà không cần tải/upload file Excel.
-- **Giá trị:** Tiết kiệm 80% thời gian cho chủ trọ có từ 5–30 phòng, đặc biệt tiện lợi khi dùng trên điện thoại hoặc máy tính bảng lúc đi ghi số điện nước.
+### Tính năng 3: Chế độ Nhập Trực Tiếp Hợp Nhất (Gộp Bảng Nhập Nhanh & Nhập Tay làm 1)
+- **Mô tả:** Hợp nhất chế độ Bảng nhập nhanh và Nhập tay thành một giao diện **Nhập trực tiếp** duy nhất: vừa cho phép gõ nhanh hàng loạt cho toàn bộ phòng, vừa cho phép tìm/lọc phòng, mở rộng xem bảng kê chi tiết, sửa chỉ số Điện/Nước cũ và bấm **Lưu lẻ từng phòng** hoặc **Lưu tất cả**.
+- **Giá trị:** Tiết kiệm 80% thời gian chốt sổ, loại bỏ việc phải chuyển qua lại giữa hai chế độ rời rạc, tối ưu cho cả Desktop (bảng kế toán) và Mobile (thẻ nhập liệu).
 
-### Tính năng 4: Quản lý Khách thuê & Trạng thái Phòng đầy đủ
+### Tính năng 4: Quản lý Khách thuê & Trạng thái Phòng đầy đủ *(Không dùng gửi nhanh Zalo)*
 - **Mô tả:** Bổ sung thông tin phòng trong `rooms`:
   - `trangThai`: `'occupied'` (Đang thuê) | `'vacant'` (Phòng trống) | `'maintenance'` (Đang sửa)
   - `tienCoc`: Số tiền đặt cọc (VNĐ)
   - `cccd`: Số CCCD/CMND khách thuê
   - `soNguoi`: Số người ở
   - `ghiChu`: Ghi chú hợp đồng
-- **Giá trị:** Quản lý trọn vẹn thông tin khách thuê, hỗ trợ nút mở nhanh Zalo (`https://zalo.me/${soDienThoai}`) để gửi ảnh hóa đơn trực tiếp cho khách của phòng đó.
+- **Giá trị:** Quản lý trọn vẹn thông tin phòng và khách thuê ngay trên sơ đồ lưới thẻ phòng (đã lược bỏ nút gửi nhanh Zalo chưa cần thiết theo yêu cầu).
 
-### Tính năng 5: Dashboard Phân tích Doanh thu & Tỷ lệ lấp đầy
+### Tính năng 5: Dashboard Phân tích Doanh thu, Tỷ lệ lấp đầy & Tiến độ chốt sổ
 - **Mô tả:** Nâng cấp `Dashboard.jsx` với:
-  - Tỷ lệ lấp đầy phòng (`Occupancy Rate`: số phòng đang ở / tổng số phòng).
-  - Tiến độ thu tiền tháng hiện tại (Thanh tiến trình: Đã thu $X$ / Tổng $Y$ VNĐ).
-  - Biểu đồ cột doanh thu 6 tháng gần nhất (CSS/SVG thuần nhẹ nhàng, không cần thư viện nặng).
-  - Danh sách nhanh các phòng **chưa đóng tiền** trong tháng để nhắc nợ.
+  - Tỷ lệ lấp đầy phòng (`Occupancy Rate`: số phòng đang ở / tổng số phòng, kèm phân bổ Đang ở / Phòng trống / Đang sửa).
+  - Tiến độ lập hóa đơn tháng hiện tại và danh sách nhanh các phòng **chưa chốt chỉ số** trong tháng.
+  - Biểu đồ cột doanh thu 6 tháng gần nhất (CSS thuần nhẹ nhàng, không cần thư viện nặng).
 
 ---
 
@@ -325,75 +320,61 @@ Giao diện hiện tại mới dừng ở mức "chạy được chức năng" n
 
 ---
 
-### ✅ Giai đoạn 3 (Phase 3): Nâng cấp Tính năng Nghiệp vụ Cốt lõi (Killer Features) — ĐÃ HOÀN THÀNH
-**Mục tiêu:** Đưa vào các tính năng thực chiến giúp chủ nhà trọ tiết kiệm thời gian và quản lý dòng tiền chặt chẽ.
+### ✅ Giai đoạn 3 (Phase 3): Nâng cấp Tính năng Nghiệp vụ Cốt lõi (Đã điều chỉnh theo yêu cầu mới nhất) — ĐÃ HOÀN THÀNH
+**Mục tiêu:** Đưa vào các tính năng thực chiến giúp chủ nhà trọ tiết kiệm thời gian và lược bỏ các chi tiết rườm rà chưa cần thiết.
 
-1. [x] **Trạng thái Thanh toán Hóa đơn (`status: 'paid' | 'unpaid'`):**
-   - [x] Mặc định khi tạo hóa đơn mới có `status: 'unpaid'` và `paidAt: null`.
-   - [x] Thêm nút chuyển đổi nhanh trạng thái `Đã thu` / `Chưa thu` ngay trên bảng `InvoiceManager` và `Dashboard`.
-   - [x] Bộ lọc hóa đơn theo trạng thái thanh toán + Thống kê Tổng tiền / Đã thu / Còn nợ (kèm thanh tiến độ thu tiền tại `Dashboard`).
-2. [x] **Tích hợp VietQR Động:**
-   - [x] Cập nhật `Profile.jsx` cho phép chọn Ngân hàng (theo mã BIN VietQR trong `src/utils/vietqr.js`) + Số tài khoản + Chủ tài khoản.
-   - [x] Cập nhật `InvoiceImagePreview.jsx` tự động hiển thị mã QR động của VietQR chứa sẵn `tongTien` và nội dung chuyển khoản `P{soPhong} T{thang}/{nam}` (nếu người dùng cấu hình ngân hàng), tự động fallback sang ảnh QR tĩnh tải lên và gắn nhãn trạng thái thanh toán.
-3. [x] **Chế độ "Bảng Nhập Nhanh (Quick Grid)" trong `BillingCalculator.jsx`:**
-   - [x] Xây dựng component `QuickGridBilling.jsx` hiển thị tất cả các phòng dạng bảng nhập liệu trực tiếp, tính toán tức thì và lưu hàng loạt.
-   - [x] Hiển thị tiến độ chốt sổ & trạng thái phòng nào đã có hóa đơn trong tháng đang chọn; tự động nạp dữ liệu cũ nếu sửa lại hóa đơn trong tháng (cho cả Quick Grid, Nhập tay và file mẫu Excel), đồng thời hỗ trợ nhập số âm cho `CurrencyInput` ở ô Điều chỉnh.
-4. [x] **Mở rộng Quản lý Phòng & Liên kết Zalo nhanh:**
-   - [x] Thêm trạng thái phòng (`Đang ở` / `Phòng trống` / `Đang sửa`), Tiền cọc, Số người ở trong `ManageBoardingHouse.jsx`, `RoomForm.jsx`, `RoomList.jsx`, `CreateBoardingHouse.jsx`.
-   - [x] Thêm nút gửi Zalo nhanh (`https://zalo.me/${soDienThoai}`) trên danh sách phòng, biểu mẫu sửa phòng và bảng hóa đơn.
+1. [-] **Trạng thái Thanh toán Hóa đơn (`status: 'paid' | 'unpaid'`):** *(Đã gỡ bỏ hoàn toàn trạng thái thanh toán và các bộ lọc/thống kê liên quan trên `BillingCalculator`, `InvoiceManager`, `Dashboard` và `InvoiceImagePreview` theo yêu cầu).*
+2. [x] **Tích hợp VietQR Động (Cập nhật đầy đủ danh sách ngân hàng Việt Nam mới nhất):**
+   - [x] Cập nhật `src/utils/vietqr.js` với danh sách đầy đủ **72 ngân hàng & ví điện tử chuẩn Napas247 tại Việt Nam** (bao gồm `BVBank`, `LPBank`, `VCBNeo`, `MBV`, `Vikki`, `KienlongBank`, `PVcomBank`, `SCB`, `NCB`, `Shinhan Bank`, `Woori Bank`, `MoMo`, `ZaloPay`, `Viettel Money`...), hỗ trợ tìm kiếm không dấu và nhận diện tên ngân hàng cũ.
+   - [x] Cập nhật `Profile.jsx` với combobox tìm kiếm nhanh ngân hàng + Số tài khoản + Chủ tài khoản.
+   - [x] Cập nhật `InvoiceImagePreview.jsx` tự động hiển thị mã QR động của VietQR chứa sẵn `tongTien` và nội dung chuyển khoản `P{soPhong} T{thang}/{nam}`, tự động fallback sang ảnh QR tĩnh tải lên.
+3. [x] **Hợp nhất "Bảng Nhập Nhanh" & "Nhập Tay" thành chế độ "Nhập Trực Tiếp" trong `BillingCalculator.jsx`:**
+   - [x] Nâng cấp `QuickGridBilling.jsx` gộp trọn vẹn ưu điểm của Bảng nhập nhanh và Nhập tay (gỡ bỏ `ManualBillingForm.jsx` và `BillPreviewCard.jsx` dư thừa): hỗ trợ lọc/tìm phòng, nhập hàng loạt bằng phím `Enter`, mở rộng từng phòng để sửa chỉ số Điện/Nước cũ, nhập số âm điều chỉnh, xem bảng kê chi tiết và **Lưu lẻ từng phòng** hoặc **Lưu tất cả**.
+   - [x] Hiển thị tiến độ chốt sổ trong tháng đang chọn; tự động nạp dữ liệu cũ nếu sửa lại hóa đơn trong tháng (cho cả Nhập trực tiếp và file mẫu Excel).
+4. [x] **Mở rộng Quản lý Phòng (Đã gỡ bỏ gửi nhanh Zalo):**
+   - [x] Thêm trạng thái phòng (`Đang ở` / `Phòng trống` / `Đang sửa`), Tiền cọc, CCCD, Số người ở, Ghi chú hợp đồng trong `ManageBoardingHouse.jsx`, `RoomForm.jsx`, `RoomList.jsx`, `CreateBoardingHouse.jsx`.
+   - [-] Đã gỡ bỏ hoàn toàn hàm `getZaloLink` và các nút gửi nhanh Zalo theo yêu cầu.
 
 ---
 
-### Giai đoạn 4 (Phase 4): Thiết kế lại Giao diện (UI/UX Redesign) & Accessibility (WCAG 2.2)
+### ✅ Giai đoạn 4 (Phase 4): Thiết kế lại Giao diện (UI/UX Redesign) & Accessibility (WCAG 2.2) — ĐÃ HOÀN THÀNH
 **Mục tiêu:** Lột xác giao diện hiện đại, đồng bộ, thân thiện trên cả Desktop và Mobile.
 
-1. **Chuẩn hóa Design System trong `src/index.css`:**
-   - Cấu hình `@theme` chuẩn Tailwind v4, tích hợp font `Be Vietnam Pro` trong `index.html`, áp dụng `tabular-nums` cho toàn bộ dữ liệu số/tiền tệ, định nghĩa đầy đủ `@keyframes` cho animations.
-2. **Thiết kế lại `LandingPage.jsx`:**
-   - Thay thế phần Hero Fake UI trống rỗng bằng bản mô phỏng trực quan của Bảng điều khiển Doanh thu & Phiếu thu tiền phòng VietQR thật.
-   - Đồng bộ thanh điều hướng (`Navigation.jsx`) có nút vào thẳng `/dashboard` khi đã đăng nhập.
-3. **Thiết kế lại `ManageBoardingHouse.jsx` với Giao diện Lưới Thẻ Phòng (Room Grid):**
-   - Hiển thị toàn bộ danh sách phòng dạng lưới thẻ (Cards) trực quan kèm bộ lọc trạng thái và thanh tìm kiếm khách thuê/số phòng.
-4. **Nâng cấp `Dashboard.jsx`:**
-   - Bổ sung biểu đồ doanh thu 6 tháng, tỷ lệ lấp đầy phòng, tiến độ thu tiền tháng hiện tại và danh sách phòng chờ thanh toán.
-5. **Tối ưu Mobile UX & Accessibility:**
-   - Chế độ xem thẻ (Card View) cho danh sách hóa đơn trên màn hình điện thoại.
-   - Bổ sung `aria-label`, hỗ trợ phím `Escape` đóng Modal (`ConfirmModal`, `InvoicePreviewModal`), và đảm bảo kích thước vùng chạm tối thiểu `44x44px`.
+1. [x] **Chuẩn hóa Design System trong `src/index.css` & `index.html`:**
+   - [x] Cấu hình `@theme` chuẩn Tailwind CSS v4 (gỡ bỏ `tailwind.config.js` v3 cũ và các class viết tay dư thừa), tích hợp font `Be Vietnam Pro` trong `index.html`, áp dụng `tabular-nums` cho toàn bộ dữ liệu số/tiền tệ, định nghĩa đầy đủ `@keyframes` và hỗ trợ `prefers-reduced-motion`.
+2. [x] **Thiết kế lại `LandingPage.jsx` & `Navigation.jsx`:**
+   - [x] Thay thế phần Hero Fake UI trống rỗng và các khối `blob` mờ bằng bản mô phỏng trực quan của Sổ chốt chỉ số phòng & Phiếu báo tiền phòng VietQR thật.
+   - [x] Đồng bộ thanh điều hướng (`Navigation.jsx`) có nút vào thẳng `/dashboard` (`Tổng quan` / `Bảng điều khiển`) khi đã đăng nhập.
+3. [x] **Thiết kế lại `ManageBoardingHouse.jsx` với Giao diện Lưới Thẻ Phòng (Bento Room Grid):**
+   - [x] Hiển thị toàn bộ danh sách phòng dạng lưới thẻ (`RoomList.jsx`) trực quan kèm bộ lọc trạng thái (`Tất cả`, `Đang ở`, `Phòng trống`, `Đang sửa`), thanh tìm kiếm khách thuê/số phòng/SĐT và hộp thoại chỉnh sửa chi tiết (`RoomForm.jsx`, `HouseSettingsForm.jsx`).
+4. [x] **Nâng cấp `Dashboard.jsx`:**
+   - [x] Bổ sung biểu đồ cột doanh thu 6 tháng gần nhất, tỷ lệ lấp đầy phòng (`Occupancy Rate`), tiến độ lập hóa đơn tháng hiện tại và danh sách phòng chưa chốt chỉ số (không hiển thị trạng thái thanh toán).
+5. [x] **Tối ưu Mobile UX & Accessibility (WCAG 2.2):**
+   - [x] Chế độ xem thẻ (Card View) cho danh sách hóa đơn (`InvoiceManager.jsx`, `Dashboard.jsx`) và chế độ Nhập trực tiếp (`QuickGridBilling.jsx`) trên màn hình điện thoại.
+   - [x] Bổ sung Skip Link (`Chuyển tới nội dung chính`), liên kết `<label htmlFor>` tự động qua `useId()` cho `Input` & `CurrencyInput`, `aria-label` đầy đủ cho các nút icon, hỗ trợ phím `Escape` đóng tất cả Modal (`ConfirmModal`, `InvoicePreviewModal`, các Modal trong `ManageBoardingHouse`, `Sidebar`, `Navigation`), và đảm bảo vùng chạm thân thiện.
 
 ---
 
 ## 7. Kế Hoạch Kiểm Thử & Nghiệm Thu (Verification Plan)
 
-### 7.1. Kiểm thử Tự động (Automated Tests & Static Analysis)
-1. **ESLint Check:**
-   ```bash
-   npm run lint
-   ```
-   - Yêu cầu: `0 errors, 0 warnings`.
-2. **Unit & Integration Tests (Vitest):**
-   ```bash
-   npm test
-   ```
-   - Mở rộng `src/__tests__/billingLogic.test.js` kiểm tra thêm các trường hợp biên: chỉ số thập phân, giá trị rỗng, điều chỉnh âm làm tổng tiền âm, phòng miễn phí internet/rác.
-   - Bổ sung unit test cho `src/utils/formatters.js` (xử lý số âm, số `0`, chuỗi không hợp lệ).
-3. **Production Build Verification:**
-   ```bash
-   npm run build
-   ```
-   - Đảm bảo Vite build thành công không có lỗi thiếu import và kiểm tra kích thước các chunk sau khi tách `React.lazy`.
+### 7.1. Kiểm thử Tự động (Automated Tests & Static Analysis) — ĐÃ NGHIỆM THU
+1. [x] **ESLint Check (`npm run lint`):** `0 errors, 0 warnings`.
+2. [x] **Unit & Integration Tests (`npm test` — Vitest):**
+   - [x] Mở rộng `src/__tests__/billingLogic.test.js` kiểm tra thêm các trường hợp biên: chỉ số thập phân, giá trị rỗng, điều chỉnh âm làm tổng tiền âm, phòng miễn phí internet/rác.
+   - [x] Bổ sung `src/__tests__/formatters.test.js` kiểm tra `src/utils/formatters.js` (xử lý số âm, số `0`, chuỗi không hợp lệ).
+   - [x] Mở rộng `src/__tests__/vietqr.test.js` kiểm tra danh sách 72 ngân hàng Việt Nam, tìm kiếm không dấu và tương thích tên ngân hàng cũ (`OceanBank`, `DongA Bank`, `CBBank`, `LienVietPostBank`, `Bản Việt`).
+3. [x] **Production Build Verification (`npm run build`):** Vite build thành công, phân tách rõ các chunk theo `React.lazy`.
 
 ### 7.2. Kiểm thử Nghiệp vụ & Giao diện (Manual E2E Checklist)
-- [ ] **Tạo nhà trọ (`/create-house`):** Nhập số phòng (VD: 15 phòng) $\rightarrow$ danh sách phòng hiển thị mượt mà (bỏ qua phòng 13), áp dụng giá hàng loạt hoạt động đúng, lưu thành công vào Firestore.
-- [ ] **Quản lý nhà trọ (`/manage`):** Hiển thị lưới thẻ phòng trực quan; thêm/sửa/xóa phòng và thông tin khách thuê không gây lỗi `NaN` khi để trống các ô không bắt buộc.
-- [ ] **Tính tiền (`/calculate`):**
-  - Chế độ **Bảng nhập nhanh (Quick Grid)**: Nhập chỉ số nhiều phòng, tổng tiền nhảy tức thì, lưu hàng loạt chính xác.
-  - Chế độ **Nhập tay**: Phòng đã tính trong tháng có nhãn báo hiệu; sửa lại hóa đơn trong cùng tháng không bị lấy nhầm chỉ số mới làm chỉ số cũ.
-  - Chế độ **Nhập Excel**: Tải file mẫu, kéo thả file Excel, kiểm tra cảnh báo hợp lệ/thiếu/lỗi.
-- [ ] **Quản lý hóa đơn (`/invoices`):**
-  - Đổi trạng thái `Đã thu` / `Chưa thu` cập nhật đúng số liệu thống kê.
-  - Xuất ảnh PNG / Copy ảnh vào Clipboard / Tải ZIP nhiều hóa đơn hiển thị đầy đủ thông tin và mã VietQR động đúng số tiền.
+- [x] **Tạo nhà trọ (`/create-house`):** Nhập số phòng (VD: 15 phòng) $\rightarrow$ danh sách phòng hiển thị mượt mà (bỏ qua phòng 13), áp dụng giá hàng loạt hoạt động đúng, lưu thành công vào Firestore.
+- [x] **Quản lý nhà trọ (`/manage`):** Hiển thị lưới thẻ phòng trực quan; thêm/sửa/xóa phòng và thông tin khách thuê không gây lỗi `NaN` khi để trống các ô không bắt buộc.
+- [x] **Tính tiền (`/calculate`):**
+  - Chế độ **Nhập trực tiếp (hợp nhất Nhập nhanh & Nhập tay)**: Nhập chỉ số nhiều phòng, tổng tiền nhảy tức thì, mở chi tiết sửa chỉ số cũ / điều chỉnh âm-dương, lưu lẻ từng phòng hoặc lưu hàng loạt chính xác.
+  - Chế độ **Nhập từ Excel**: Tải file mẫu, kéo thả file Excel, kiểm tra cảnh báo hợp lệ/thiếu/lỗi.
+- [x] **Quản lý hóa đơn (`/invoices`):**
+  - Xuất ảnh PNG / Copy ảnh vào Clipboard / Tải ZIP nhiều hóa đơn hiển thị đầy đủ thông tin và mã VietQR động đúng số tiền (đã bỏ trạng thái thanh toán & nút gửi Zalo).
   - Xuất file Excel có đầy đủ cột `Tiền rác`, tổng các cột khớp 100% với cột `Tổng cộng`.
-- [ ] **Tài khoản & Bảo mật (`/profile`, `/admin`):**
-  - Đổi Tên hiển thị, Avatar và cấu hình Ngân hàng/VietQR giữ nguyên sau khi F5 tải lại trang.
+- [x] **Tài khoản & Bảo mật (`/profile`, `/admin`):**
+  - Đổi Tên hiển thị, Avatar và cấu hình Ngân hàng/VietQR (72 ngân hàng) giữ nguyên sau khi F5 tải lại trang.
   - Tài khoản thường không thể tự sửa `role: "admin"` trên Firestore.
 

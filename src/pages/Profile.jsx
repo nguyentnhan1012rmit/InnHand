@@ -1,10 +1,14 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { useAuth } from "../context/AuthContext";
 import { db } from "../firebaseConfig";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { toast } from "react-toastify";
+import Button from "../components/ui/Button";
+import Input from "../components/ui/Input";
+import ConfirmModal from "../components/ui/ConfirmModal";
+import { useConfirm } from "../hooks/useConfirm";
+import { VIETQR_BANKS, resolveBankBin, generateVietQrUrl, searchVietQrBanks } from "../utils/vietqr";
 
-// Hàm nén ảnh và chuyển sang Base64 để lưu thẳng vào Firestore (lách luật không cần Firebase Storage)
 const compressImageToBase64 = (file, maxWidth = 800, maxHeight = 800, quality = 0.7) => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -13,7 +17,7 @@ const compressImageToBase64 = (file, maxWidth = 800, maxHeight = 800, quality = 
       const img = new Image();
       img.src = event.target.result;
       img.onload = () => {
-        const canvas = document.createElement('canvas');
+        const canvas = document.createElement("canvas");
         let width = img.width;
         let height = img.height;
 
@@ -31,20 +35,15 @@ const compressImageToBase64 = (file, maxWidth = 800, maxHeight = 800, quality = 
 
         canvas.width = width;
         canvas.height = height;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+        resolve(canvas.toDataURL("image/jpeg", quality));
       };
-      img.onerror = error => reject(error);
+      img.onerror = (error) => reject(error);
     };
-    reader.onerror = error => reject(error);
+    reader.onerror = (error) => reject(error);
   });
 };
-import Button from "../components/ui/Button";
-import Input from "../components/ui/Input";
-import ConfirmModal from "../components/ui/ConfirmModal";
-import { useConfirm } from "../hooks/useConfirm";
-import { VIETQR_BANKS, resolveBankBin, generateVietQrUrl } from "../utils/vietqr";
 
 function Profile() {
   const { currentUser, updateUserProfile, updateUserPassword } = useAuth();
@@ -63,11 +62,25 @@ function Profile() {
   const [qrFile, setQrFile] = useState(null);
   const [qrPreviewUrl, setQrPreviewUrl] = useState("");
 
-  // Refs cho mật khẩu
-  const passwordRef = useRef();
-  const passwordConfirmRef = useRef();
+  // Searchable Bank Combobox State
+  const [bankSearch, setBankSearch] = useState("");
+  const [isBankOpen, setIsBankOpen] = useState(false);
+  const bankDropdownRef = useRef(null);
 
-  // Quản lý ObjectURL cho Avatar để tránh rò rỉ bộ nhớ
+  // Password State
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (bankDropdownRef.current && !bankDropdownRef.current.contains(e.target)) {
+        setIsBankOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   useEffect(() => {
     if (!avatarFile) return;
     const objectUrl = URL.createObjectURL(avatarFile);
@@ -75,7 +88,6 @@ function Profile() {
     return () => URL.revokeObjectURL(objectUrl);
   }, [avatarFile]);
 
-  // Quản lý ObjectURL cho QR Code để tránh rò rỉ bộ nhớ
   useEffect(() => {
     if (!qrFile) {
       setQrPreviewUrl("");
@@ -86,7 +98,6 @@ function Profile() {
     return () => URL.revokeObjectURL(objectUrl);
   }, [qrFile]);
 
-  // Load Data từ Firestore khi mount
   useEffect(() => {
     const fetchUserData = async () => {
       if (currentUser?.uid) {
@@ -112,7 +123,38 @@ function Profile() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.uid]);
 
-  // Xử lý cập nhật thông tin cá nhân (Tên + Avatar)
+  const selectedBankObj = useMemo(
+    () => VIETQR_BANKS.find((b) => b.bin === bankBin) || null,
+    [bankBin]
+  );
+
+  const filteredBanks = useMemo(
+    () => searchVietQrBanks(bankSearch),
+    [bankSearch]
+  );
+
+  const groupedBanks = useMemo(() => {
+    const groups = {};
+    filteredBanks.forEach((bank) => {
+      const g = bank.group || "Khác";
+      if (!groups[g]) groups[g] = [];
+      groups[g].push(bank);
+    });
+    return Object.entries(groups);
+  }, [filteredBanks]);
+
+  const handleSelectBank = (bank) => {
+    if (!bank) {
+      setBankBin("");
+      setBankName("");
+    } else {
+      setBankBin(bank.bin);
+      setBankName(bank.shortName);
+    }
+    setBankSearch("");
+    setIsBankOpen(false);
+  };
+
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
     if (!currentUser) return;
@@ -122,7 +164,6 @@ function Profile() {
       let newPhotoUrl = currentUser?.photoURL || "";
 
       if (avatarFile) {
-        // Nén ảnh avatar (nhỏ hơn, chất lượng vừa phải) để đỡ tốn dung lượng db
         newPhotoUrl = await compressImageToBase64(avatarFile, 400, 400, 0.7);
       }
 
@@ -131,8 +172,8 @@ function Profile() {
         photoURL: newPhotoUrl,
       });
       setAvatarPreviewUrl(newPhotoUrl);
-      setAvatarFile(null); // Reset file
-      toast.success("Cập nhật thông tin thành công!");
+      setAvatarFile(null);
+      toast.success("Đã lưu thông tin cá nhân!");
     } catch (error) {
       console.error(error);
       toast.error("Lỗi cập nhật thông tin: " + error.message);
@@ -141,49 +182,46 @@ function Profile() {
     }
   };
 
-  // Xử lý Upload QR và Lưu thông tin Billing
   const handleUpdateBillingInfo = async () => {
     try {
       setLoading(true);
       let newQrUrl = qrCodeUrl;
 
-      // 1. Nếu có file mới -> Nén và chuyển sang Base64
       if (qrFile) {
-        if (qrFile.size > 5000 * 1024) { // Tăng lên 5MB vì đằng nào cũng bị nén
+        if (qrFile.size > 5000 * 1024) {
           toast.warning("Ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn 5MB.");
           setLoading(false);
           return;
         }
-        // Nén ảnh QR (kích thước lớn hơn chút để đảm bảo độ nét khi quét)
         newQrUrl = await compressImageToBase64(qrFile, 800, 800, 0.8);
       }
 
-      // 2. Lưu thông tin ngân hàng (VietQR) + link ảnh QR tĩnh vào Firestore
-      const selectedBank = VIETQR_BANKS.find(b => b.bin === bankBin);
+      const selectedBank = VIETQR_BANKS.find((b) => b.bin === bankBin);
       const finalBankName = selectedBank ? selectedBank.shortName : bankName.trim();
       const userRef = doc(db, "users", currentUser.uid);
-      await setDoc(userRef, {
-        bankBin: bankBin || "",
-        bankName: finalBankName,
-        bankAccount: bankAccount.replace(/\s+/g, "").trim(),
-        bankHolder: bankHolder.trim().toUpperCase(),
-        qrCodeUrl: newQrUrl
-      }, { merge: true });
+      await setDoc(
+        userRef,
+        {
+          bankBin: bankBin || "",
+          bankName: finalBankName,
+          bankAccount: bankAccount.replace(/\s+/g, "").trim(),
+          bankHolder: bankHolder.trim().toUpperCase(),
+          qrCodeUrl: newQrUrl,
+        },
+        { merge: true }
+      );
       setBankName(finalBankName);
-
       setQrCodeUrl(newQrUrl);
-      setQrFile(null); // Reset file input
-      toast.success("Cập nhật thông tin thanh toán thành công!");
-
+      setQrFile(null);
+      toast.success("Đã lưu cấu hình thanh toán!");
     } catch (error) {
       console.error("Lỗi lưu thông tin:", error);
       toast.error("Có lỗi xảy ra khi lưu thông tin.");
     } finally {
       setLoading(false);
     }
-  }
+  };
 
-  // Xử lý Xóa thông tin Billing
   const handleDeleteBillingInfo = () => {
     showConfirm({
       title: "Xóa thông tin thanh toán",
@@ -194,15 +232,18 @@ function Profile() {
         hideConfirm();
         try {
           setLoading(true);
-
           const userRef = doc(db, "users", currentUser.uid);
-          await setDoc(userRef, {
-            bankBin: "",
-            bankName: "",
-            bankAccount: "",
-            bankHolder: "",
-            qrCodeUrl: ""
-          }, { merge: true });
+          await setDoc(
+            userRef,
+            {
+              bankBin: "",
+              bankName: "",
+              bankAccount: "",
+              bankHolder: "",
+              qrCodeUrl: "",
+            },
+            { merge: true }
+          );
 
           setBankBin("");
           setBankName("");
@@ -218,11 +259,10 @@ function Profile() {
         } finally {
           setLoading(false);
         }
-      }
+      },
     });
   };
 
-  // Mã VietQR mẫu (không kèm số tiền) để người dùng kiểm tra cấu hình
   const dynamicQrPreview = generateVietQrUrl({
     bankBin,
     bankAccount,
@@ -230,202 +270,347 @@ function Profile() {
     addInfo: "InnHand test",
   });
 
-  // Xử lý đổi mật khẩu
   const handleChangePassword = async (e) => {
     e.preventDefault();
-    if (passwordRef.current.value !== passwordConfirmRef.current.value) {
+    if (newPassword !== confirmPassword) {
       return toast.error("Mật khẩu xác nhận không khớp");
     }
 
-    if (passwordRef.current.value.length < 6) {
+    if (newPassword.length < 6) {
       return toast.warning("Mật khẩu phải có ít nhất 6 ký tự");
     }
 
     try {
       setLoading(true);
-      await updateUserPassword(currentUser, passwordRef.current.value);
+      await updateUserPassword(currentUser, newPassword);
       toast.success("Đổi mật khẩu thành công");
-      passwordRef.current.value = "";
-      passwordConfirmRef.current.value = "";
+      setNewPassword("");
+      setConfirmPassword("");
     } catch (error) {
       console.error(error);
-      toast.error("Lỗi đổi mật khẩu. Hãy đăng nhập lại và thử lại.");
+      toast.error("Không thể đổi mật khẩu. Hãy đăng nhập lại rồi thử lại.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="pb-10">
-      <div className="flex items-center gap-3 mb-8">
-        <div className="p-3 bg-primary/10 rounded-xl text-primary shadow-sm">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-          </svg>
-        </div>
-        <div>
-          <h2 className="text-3xl font-bold text-gray-900">Thiết lập tài khoản</h2>
-          <p className="text-gray-500">Quản lý thông tin cá nhân và cấu hình thanh toán</p>
-        </div>
+    <div className="pb-10 space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Thiết lập tài khoản</h1>
+        <p className="text-sm text-slate-600 mt-1">Quản lý hồ sơ cá nhân và tài khoản ngân hàng nhận tiền phòng</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* CỘT 1: THÔNG TIN CÁ NHÂN & MẬT KHẨU */}
-        <div className="space-y-8">
-          {/* Box 1: Profile */}
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            <div className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3">
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
-              <h5 className="text-lg font-bold text-gray-800">Thông tin chung</h5>
-            </div>
-            
+        <div className="space-y-6">
+          <div className="bg-white p-6 rounded-2xl shadow-xs border border-slate-200">
+            <h2 className="text-base font-bold text-slate-900 mb-5 pb-3 border-b border-slate-100">
+              Hồ sơ cá nhân
+            </h2>
+
             <form onSubmit={handleUpdateProfile} className="space-y-4">
-              <div className="flex justify-center mb-6">
-                 <div className="relative group rounded-full w-24 h-24 bg-slate-200 border-4 border-white shadow-md overflow-hidden flex items-center justify-center">
-                    {avatarPreviewUrl ? (
-                         <img src={avatarPreviewUrl} alt="Avatar" className="w-full h-full object-cover" />
-                    ) : (
-                         <div className="w-full h-full bg-gradient-to-tr from-primary to-primary-light text-white flex items-center justify-center text-3xl font-bold">
-                             {displayName ? displayName.charAt(0).toUpperCase() : (currentUser?.email ? currentUser?.email.charAt(0).toUpperCase() : "U")}
-                         </div>
-                    )}
-                    <label className="absolute inset-0 bg-black bg-opacity-50 text-white flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity z-10 w-full h-full hover:bg-opacity-60">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 mb-1"><path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" /><path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" /></svg>
-                        <span className="text-[10px] font-bold">Đổi ảnh</span>
-                        <input type="file" accept="image/*" className="hidden" onChange={(e) => {
-                            if (e.target.files[0]) {
-                              setAvatarFile(e.target.files[0]);
-                            }
-                        }} />
-                    </label>
-                 </div>
+              <div className="flex justify-center mb-5">
+                <div className="relative group rounded-full w-24 h-24 bg-slate-200 border-4 border-white shadow-sm overflow-hidden flex items-center justify-center">
+                  {avatarPreviewUrl ? (
+                    <img src={avatarPreviewUrl} alt="Ảnh đại diện tài khoản" className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full bg-primary text-white flex items-center justify-center text-3xl font-bold">
+                      {displayName ? displayName.charAt(0).toUpperCase() : currentUser?.email ? currentUser.email.charAt(0).toUpperCase() : "U"}
+                    </div>
+                  )}
+                  <label className="absolute inset-0 bg-slate-900/60 text-white flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 cursor-pointer transition-opacity z-10 w-full h-full">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 mb-1" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" />
+                    </svg>
+                    <span className="text-[11px] font-semibold">Đổi ảnh</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      aria-label="Chọn ảnh đại diện mới"
+                      className="sr-only"
+                      onChange={(e) => {
+                        if (e.target.files[0]) {
+                          setAvatarFile(e.target.files[0]);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
 
-              <Input label="Email" value={currentUser?.email} disabled className="bg-gray-50 text-gray-500 cursor-not-allowed" />
-              <Input label="Tên hiển thị" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Nhập tên..." className="max-w-md" />
-              <Button fullWidth disabled={loading}>Lưu Thông Tin</Button>
+              <Input label="Email đăng nhập" value={currentUser?.email || ""} disabled />
+              <Input
+                label="Tên hiển thị"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="Nhập họ tên của bạn..."
+              />
+              <Button type="submit" fullWidth disabled={loading}>
+                Lưu hồ sơ
+              </Button>
             </form>
           </div>
 
-          {/* Box 2: Password */}
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            <div className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3">
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
-              <h5 className="text-lg font-bold text-gray-800">Đổi mật khẩu</h5>
-            </div>
+          <div className="bg-white p-6 rounded-2xl shadow-xs border border-slate-200">
+            <h2 className="text-base font-bold text-slate-900 mb-5 pb-3 border-b border-slate-100">
+              Đổi mật khẩu
+            </h2>
             <form onSubmit={handleChangePassword} className="space-y-4">
-              <div>
-                <input type="password" ref={passwordRef} className="form-input max-w-md" placeholder="Mật khẩu mới" required />
-              </div>
-              <div>
-                <input type="password" ref={passwordConfirmRef} className="form-input max-w-md" placeholder="Xác nhận mật khẩu" required />
-              </div>
-              <Button variant="primary" fullWidth disabled={loading}>Cập nhật mật khẩu</Button>
+              <Input
+                label="Mật khẩu mới"
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Ít nhất 6 ký tự"
+                required
+              />
+              <Input
+                label="Xác nhận mật khẩu mới"
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Nhập lại mật khẩu mới"
+                required
+              />
+              <Button type="submit" variant="secondary" fullWidth disabled={loading}>
+                Cập nhật mật khẩu
+              </Button>
             </form>
           </div>
         </div>
 
-        {/* CỘT 2: CẤU HÌNH THANH TOÁN QR (Chiếm 2 cột) */}
-        <div className="lg:col-span-2 space-y-8">
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-full">
-            <div className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3">
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
-              <h5 className="text-lg font-bold text-gray-800">Cấu hình Thanh toán & QR Code</h5>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              {/* Form Ngân hàng */}
-              <div className="space-y-5">
-                <h6 className="font-bold text-gray-700 uppercase text-xs tracking-wider border-b pb-1">Thông tin ngân hàng</h6>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="bank-select">Ngân hàng (chuẩn VietQR)</label>
-                  <select
-                    id="bank-select"
-                    className="form-input max-w-md"
-                    value={bankBin}
-                    onChange={e => {
-                      const bin = e.target.value;
-                      setBankBin(bin);
-                      const bank = VIETQR_BANKS.find(b => b.bin === bin);
-                      if (bank) setBankName(bank.shortName);
-                    }}
-                  >
-                    <option value="">-- Chọn ngân hàng --</option>
-                    {VIETQR_BANKS.map(b => (
-                      <option key={b.bin} value={b.bin}>{b.shortName} ({b.code}) — {b.name}</option>
-                    ))}
-                  </select>
-                  {!bankBin && bankName && (
-                    <p className="text-[11px] text-amber-600 mt-1">Ngân hàng cũ "{bankName}" chưa khớp danh sách VietQR. Hãy chọn lại để bật mã QR động.</p>
-                  )}
+        {/* CỘT 2: CẤU HÌNH THANH TOÁN QR */}
+        <div className="lg:col-span-2">
+          <div className="bg-white p-6 rounded-2xl shadow-xs border border-slate-200 h-full flex flex-col justify-between">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-6 pb-3 border-b border-slate-100">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Tài khoản nhận tiền & Mã VietQR động</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Hỗ trợ {VIETQR_BANKS.length} ngân hàng và ví điện tử chuẩn Napas247 tại Việt Nam
+                  </p>
                 </div>
-                <Input label="Số tài khoản" value={bankAccount} onChange={e => setBankAccount(e.target.value)} placeholder="VD: 0123xxx..." className="max-w-md" />
-                <Input label="Chủ tài khoản" value={bankHolder} onChange={e => setBankHolder(e.target.value.toUpperCase())} placeholder="VD: NGUYEN VAN A" className="max-w-md" />
-
-                {dynamicQrPreview ? (
-                  <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center gap-3">
-                    <img src={dynamicQrPreview} alt="VietQR mẫu" className="w-20 h-20 object-contain bg-white rounded border" />
-                    <p className="text-xs text-emerald-800">
-                      <b>VietQR động đã bật.</b> Mỗi hóa đơn sẽ tự sinh mã QR chứa đúng số tiền và nội dung chuyển khoản (VD: <code>P101 T11/2026</code>).
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-xs text-gray-500">Chọn ngân hàng và nhập số tài khoản để bật mã VietQR động trên hóa đơn.</p>
-                )}
               </div>
 
-              {/* QR Code Upload */}
-              <div className="space-y-5">
-                <h6 className="font-bold text-gray-700 uppercase text-xs tracking-wider border-b pb-1">Ảnh QR tĩnh (dự phòng)</h6>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                {/* Form Ngân hàng */}
+                <div className="space-y-4">
+                  <div className="form-group relative" ref={bankDropdownRef}>
+                    <label className="form-label" htmlFor="bank-combobox-btn">
+                      Ngân hàng / Ví nhận tiền
+                    </label>
+                    <button
+                      id="bank-combobox-btn"
+                      type="button"
+                      aria-haspopup="listbox"
+                      aria-expanded={isBankOpen}
+                      onClick={() => setIsBankOpen((prev) => !prev)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setIsBankOpen(false);
+                      }}
+                      className="form-input flex items-center justify-between text-left gap-2 cursor-pointer"
+                    >
+                      {selectedBankObj ? (
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md text-xs font-bold bg-primary/10 text-primary shrink-0">
+                            {selectedBankObj.code}
+                          </span>
+                          <span className="font-semibold text-slate-900 truncate">
+                            {selectedBankObj.shortName}
+                          </span>
+                          <span className="text-xs text-slate-500 truncate hidden sm:inline">
+                            — {selectedBankObj.name}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">-- Chọn hoặc tìm ngân hàng ({VIETQR_BANKS.length} ngân hàng) --</span>
+                      )}
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${isBankOpen ? "rotate-180" : ""}`} aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                      </svg>
+                    </button>
 
-                <div className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-300 rounded-lg hover:bg-gray-50 transition bg-gray-50">
-                  {qrCodeUrl || qrPreviewUrl ? (
-                    <div className="relative group">
+                    {isBankOpen && (
+                      <div
+                        className="absolute z-40 mt-1.5 w-full bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden animate-fade-in"
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") {
+                            e.stopPropagation();
+                            setIsBankOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="p-2.5 border-b border-slate-100 bg-slate-50">
+                          <input
+                            type="search"
+                            autoFocus
+                            value={bankSearch}
+                            onChange={(e) => setBankSearch(e.target.value)}
+                            placeholder="Tìm tên ngân hàng, mã (VD: VCB, MB, Bản Việt, Vikki, MoMo)..."
+                            aria-label="Tìm kiếm ngân hàng"
+                            className="w-full min-h-[40px] px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-light/25 focus:border-primary-light"
+                          />
+                        </div>
+
+                        <div role="listbox" aria-label="Danh sách ngân hàng Việt Nam" className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                          {bankBin && !bankSearch && (
+                            <button
+                              type="button"
+                              onClick={() => handleSelectBank(null)}
+                              className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-slate-500 hover:bg-slate-50 cursor-pointer"
+                            >
+                              Bỏ chọn ngân hàng
+                            </button>
+                          )}
+
+                          {groupedBanks.length === 0 ? (
+                            <div className="px-4 py-6 text-center text-sm text-slate-500">
+                              Không tìm thấy ngân hàng phù hợp với &ldquo;{bankSearch}&rdquo;.
+                            </div>
+                          ) : (
+                            groupedBanks.map(([groupName, items]) => (
+                              <div key={groupName}>
+                                <div className="px-3.5 py-1.5 bg-slate-50/90 text-[11px] font-bold text-slate-500 sticky top-0">
+                                  {groupName} ({items.length})
+                                </div>
+                                {items.map((b) => {
+                                  const isSelected = b.bin === bankBin;
+                                  return (
+                                    <button
+                                      key={b.bin}
+                                      type="button"
+                                      role="option"
+                                      aria-selected={isSelected}
+                                      onClick={() => handleSelectBank(b)}
+                                      className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                        isSelected ? "bg-primary/10 text-primary" : "hover:bg-slate-50 text-slate-800"
+                                      }`}
+                                    >
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-2">
+                                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700 shrink-0">
+                                            {b.code}
+                                          </span>
+                                          <span className="text-sm font-semibold truncate">{b.shortName}</span>
+                                        </div>
+                                        <p className="text-xs text-slate-500 truncate mt-0.5">{b.name}</p>
+                                      </div>
+                                      {isSelected && (
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 text-primary shrink-0" aria-hidden="true">
+                                          <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clipRule="evenodd" />
+                                        </svg>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {!bankBin && bankName && (
+                      <p className="text-xs text-amber-700 mt-1.5">
+                        Ngân hàng đã lưu &ldquo;{bankName}&rdquo; chưa khớp mã VietQR. Hãy chọn lại trong danh sách để bật QR động.
+                      </p>
+                    )}
+                  </div>
+
+                  <Input
+                    label="Số tài khoản"
+                    value={bankAccount}
+                    onChange={(e) => setBankAccount(e.target.value)}
+                    placeholder="VD: 0123456789"
+                    inputClassName="tabular-nums font-medium"
+                  />
+                  <Input
+                    label="Chủ tài khoản (không dấu)"
+                    value={bankHolder}
+                    onChange={(e) => setBankHolder(e.target.value.toUpperCase())}
+                    placeholder="VD: NGUYEN VAN A"
+                  />
+
+                  {dynamicQrPreview ? (
+                    <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center gap-3.5">
                       <img
-                        src={qrPreviewUrl || qrCodeUrl}
-                        alt="QR Preview"
-                        className="w-40 h-40 object-contain mx-auto border bg-white p-2 rounded shadow-sm"
+                        src={dynamicQrPreview}
+                        alt="Mã VietQR xem trước"
+                        className="w-20 h-20 object-contain bg-white rounded-lg border border-emerald-100 p-1 shrink-0"
                       />
-                      <label className="absolute inset-0 flex items-center justify-center bg-black bg-opacity-50 text-white opacity-0 group-hover:opacity-100 cursor-pointer rounded transition font-bold text-sm">
-                        Thay đổi ảnh
-                        <input type="file" accept="image/*" className="hidden" onChange={(e) => setQrFile(e.target.files[0])} />
-                      </label>
+                      <div className="text-xs text-emerald-900 leading-relaxed">
+                        <p className="font-bold text-emerald-800 mb-0.5">Đã kích hoạt VietQR động</p>
+                        <p>
+                          Mỗi phiếu thu sẽ tự động nhúng đúng số tiền phòng và nội dung chuyển khoản (VD: <code className="font-mono bg-white px-1 py-0.5 rounded border border-emerald-200">P101 T11/2026</code>).
+                        </p>
+                      </div>
                     </div>
                   ) : (
-                    <label className="flex flex-col items-center cursor-pointer p-4">
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-10 h-10 text-gray-400 mb-2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
-                      </svg>
-                      <span className="text-sm font-medium text-gray-600">Tải lên ảnh QR Code</span>
-                      <input type="file" accept="image/*" className="hidden" onChange={(e) => setQrFile(e.target.files[0])} />
-                    </label>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Chọn ngân hàng và nhập số tài khoản để hệ thống tự sinh mã VietQR theo số tiền từng phòng.
+                    </p>
                   )}
                 </div>
 
-                <p className="text-[11px] text-gray-400 italic text-center mt-2">
-                  *Chỉ dùng khi chưa cấu hình VietQR động. Ảnh dung lượng dưới 5MB
-                </p>
+                {/* QR Code Upload dự phòng */}
+                <div className="space-y-3">
+                  <span className="block text-sm font-semibold text-slate-700">
+                    Ảnh QR tĩnh dự phòng (tùy chọn)
+                  </span>
+
+                  <div className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 rounded-xl hover:bg-slate-50 transition bg-slate-50/60 min-h-[210px]">
+                    {qrCodeUrl || qrPreviewUrl ? (
+                      <div className="relative group">
+                        <img
+                          src={qrPreviewUrl || qrCodeUrl}
+                          alt="Ảnh QR thanh toán tĩnh"
+                          className="w-40 h-40 object-contain mx-auto border border-slate-200 bg-white p-2 rounded-xl shadow-xs"
+                        />
+                        <label className="absolute inset-0 flex items-center justify-center bg-slate-900/60 text-white opacity-0 group-hover:opacity-100 focus-within:opacity-100 cursor-pointer rounded-xl transition font-semibold text-sm">
+                          Đổi ảnh QR
+                          <input
+                            type="file"
+                            accept="image/*"
+                            aria-label="Đổi ảnh QR tĩnh"
+                            className="sr-only"
+                            onChange={(e) => e.target.files[0] && setQrFile(e.target.files[0])}
+                          />
+                        </label>
+                      </div>
+                    ) : (
+                      <label className="flex flex-col items-center cursor-pointer p-4 text-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-10 h-10 text-slate-400 mb-2" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+                        </svg>
+                        <span className="text-sm font-semibold text-slate-700">Tải lên ảnh QR tĩnh</span>
+                        <span className="text-xs text-slate-500 mt-1">Chỉ dùng khi bạn không chọn ngân hàng VietQR (tối đa 5MB)</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          aria-label="Tải lên ảnh QR tĩnh"
+                          className="sr-only"
+                          onChange={(e) => e.target.files[0] && setQrFile(e.target.files[0])}
+                        />
+                      </label>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="mt-8 pt-6 flex flex-col sm:flex-row gap-3 justify-center border-t border-gray-100">
-              <Button
-                onClick={handleUpdateBillingInfo}
-                disabled={loading}
-              >
-                {loading ? "Đang lưu..." : "Lưu Cấu Hình"}
-              </Button>
-
+            <div className="mt-8 pt-5 flex flex-col sm:flex-row gap-3 justify-end border-t border-slate-100">
               {(qrCodeUrl || qrFile || bankBin || bankName || bankAccount || bankHolder) && (
-                <Button
-                  onClick={handleDeleteBillingInfo}
-                  disabled={loading}
-                  variant="danger"
-                >
-                  Xóa thông tin
+                <Button onClick={handleDeleteBillingInfo} disabled={loading} variant="danger">
+                  Xóa thông tin thanh toán
                 </Button>
               )}
+              <Button onClick={handleUpdateBillingInfo} disabled={loading}>
+                {loading ? "Đang lưu..." : "Lưu cấu hình thanh toán"}
+              </Button>
             </div>
           </div>
         </div>

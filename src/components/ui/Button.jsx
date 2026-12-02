@@ -1,11 +1,11 @@
 import React from 'react';
 
 const variants = {
-    primary: "bg-primary hover:bg-primary-dark text-white shadow-md",
-    secondary: "bg-white hover:bg-gray-50 text-primary border border-primary/30 shadow-sm",
-    success: "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md",
-    danger: "bg-red-600 hover:bg-red-700 text-white shadow-md",
-    ghost: "text-gray-500 hover:text-gray-700 hover:bg-gray-100",
+    primary: "bg-primary hover:bg-primary-dark text-white shadow-xs",
+    secondary: "bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-xs",
+    success: "bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs",
+    danger: "bg-red-600 hover:bg-red-700 text-white shadow-xs",
+    ghost: "text-slate-600 hover:text-slate-900 hover:bg-slate-100",
 };
 
 const Button = ({
@@ -15,9 +15,10 @@ const Button = ({
     type = 'button',
     className = '',
     disabled = false,
-    fullWidth = false
+    fullWidth = false,
+    ...props
 }) => {
-    const baseStyle = "px-4 py-2 rounded-lg font-medium transition duration-200 flex items-center justify-center gap-2";
+    const baseStyle = "min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-150 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-light";
     const wStyle = fullWidth ? "w-full" : "";
     const variantStyle = variants[variant] || variants.primary;
     const disabledStyle = disabled ? "opacity-50 cursor-not-allowed" : "";
@@ -28,6 +29,7 @@ const Button = ({
             onClick={onClick}
             disabled={disabled}
             className={`${baseStyle} ${variantStyle} ${wStyle} ${disabledStyle} ${className}`}
+            {...props}
         >
             {children}
         </button>

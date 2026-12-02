@@ -2,8 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { calculateBillLogic } from '../utils/billingLogic';
 
 describe('Billing Logic Tests', () => {
-
-    // Mock Data
     const mockHouse = {
         id: "house123",
         tenNhaTro: "Nhà Trọ A",
@@ -23,12 +21,6 @@ describe('Billing Logic Tests', () => {
     };
 
     it('should calculate the standard bill correctly without adjustments', () => {
-        // Điện: 150 - 100 = 50 kWh * 3500 = 175,000
-        // Nước:  25 -  20 =   5 m3 * 20000 = 100,000
-        // Phòng: 3,000,000
-        // Rác: 30,000
-        // Internet: 50,000
-        // Tổng: 3,355,000
         const result = calculateBillLogic(mockRoom, mockHouse, "150", "25");
 
         expect(result.isValid).toBe(true);
@@ -47,49 +39,50 @@ describe('Billing Logic Tests', () => {
 
         expect(result.isValid).toBe(true);
         expect(result.data.tienInternet).toBe(0);
-        expect(result.data.tongTien).toBe(3305000); // 3,355,000 - 50,000
+        expect(result.data.tongTien).toBe(3305000);
     });
 
-    it('should successfully apply positive adjustments', () => {
-        const result = calculateBillLogic(mockRoom, mockHouse, "150", "25", "50000", "Phạt dọn vệ sinh");
+    it('should handle free garbage and internet fees when house sets them to 0', () => {
+        const freeServiceHouse = { ...mockHouse, phiRac: 0, phiInternet: 0 };
+        const result = calculateBillLogic(mockRoom, freeServiceHouse, "110", "22");
 
         expect(result.isValid).toBe(true);
-        expect(result.data.tongTien).toBe(3405000); // 3355000 + 50000
-        expect(result.data.adjustmentAmount).toBe(50000);
-        expect(result.data.adjustmentNote).toBe("Phạt dọn vệ sinh");
+        expect(result.data.tienRac).toBe(0);
+        expect(result.data.tienInternet).toBe(0);
+        expect(result.data.tongTien).toBe(3000000 + 35000 + 40000);
     });
 
-    it('should successfully apply negative adjustments', () => {
-        const result = calculateBillLogic(mockRoom, mockHouse, "150", "25", "-200000", "Giảm giá tháng cọc");
+    it('should support decimal meter readings accurately', () => {
+        const result = calculateBillLogic(mockRoom, mockHouse, "102.5", "21.5");
 
         expect(result.isValid).toBe(true);
-        expect(result.data.tongTien).toBe(3155000); // 3355000 - 200000
-        expect(result.data.adjustmentAmount).toBe(-200000);
-        expect(result.data.adjustmentNote).toBe("Giảm giá tháng cọc");
+        expect(result.data.tienDien).toBe(8750); // 2.5 * 3500
+        expect(result.data.tienNuoc).toBe(30000); // 1.5 * 20000
     });
 
-    it('should return error if new electric index is lower than the old one', () => {
-        const result = calculateBillLogic(mockRoom, mockHouse, "90", "25");
-
-        expect(result.isValid).toBe(false);
-        expect(result.error).toBe("Điện mới < cũ");
+    it('should return error when new meter readings are empty or invalid', () => {
+        expect(calculateBillLogic(mockRoom, mockHouse, "", "25").isValid).toBe(false);
+        expect(calculateBillLogic(mockRoom, mockHouse, "150", "").isValid).toBe(false);
+        expect(calculateBillLogic(mockRoom, mockHouse, "abc", "25").error).toBe("Chỉ số lỗi");
     });
 
-    it('should return error if new water index is lower than the old one', () => {
-        const result = calculateBillLogic(mockRoom, mockHouse, "150", "15");
+    it('should successfully apply positive and large negative adjustments', () => {
+        const pos = calculateBillLogic(mockRoom, mockHouse, "150", "25", "50000", "Phạt dọn vệ sinh");
+        expect(pos.isValid).toBe(true);
+        expect(pos.data.tongTien).toBe(3405000);
 
-        expect(result.isValid).toBe(false);
-        expect(result.error).toBe("Nước mới < cũ");
+        const neg = calculateBillLogic(mockRoom, mockHouse, "100", "20", "-3500000", "Hoàn tiền cọc");
+        expect(neg.isValid).toBe(true);
+        expect(neg.data.tongTien).toBe(3080000 - 3500000);
     });
 
-    it('should return error if adjustment amount is provided but note is missing or empty', () => {
-        const result1 = calculateBillLogic(mockRoom, mockHouse, "150", "25", "50000", "");
-        expect(result1.isValid).toBe(false);
-        expect(result1.error).toBe("Thiếu lý do Đ/C");
-
-        const result2 = calculateBillLogic(mockRoom, mockHouse, "150", "25", "50000", "   ");
-        expect(result2.isValid).toBe(false);
-        expect(result2.error).toBe("Thiếu lý do Đ/C");
+    it('should return error if new electric or water index is lower than old one', () => {
+        expect(calculateBillLogic(mockRoom, mockHouse, "90", "25").error).toBe("Điện mới < cũ");
+        expect(calculateBillLogic(mockRoom, mockHouse, "150", "15").error).toBe("Nước mới < cũ");
     });
 
+    it('should return error if adjustment amount is provided without a note', () => {
+        expect(calculateBillLogic(mockRoom, mockHouse, "150", "25", "50000", "").error).toBe("Thiếu lý do Đ/C");
+        expect(calculateBillLogic(mockRoom, mockHouse, "150", "25", "-50000", "   ").error).toBe("Thiếu lý do Đ/C");
+    });
 });

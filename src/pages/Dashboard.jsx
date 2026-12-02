@@ -1,30 +1,53 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { db } from "../firebaseConfig";
-import { collection, getDocs, query, where, doc, updateDoc, Timestamp } from "firebase/firestore";
+import { collection, getDocs, query, where } from "firebase/firestore";
 import { useAuth } from "../context/AuthContext";
 import { formatCurrency } from "../utils/formatters";
 import { Link } from "react-router-dom";
-import { toast } from "react-toastify";
 import Skeleton from "../components/ui/Skeleton";
 import { useHouses } from "../hooks/useHouses";
+import { getRoomStatus } from "../utils/billingLogic";
+
+const buildLastSixMonths = (currentMonth, currentYear) => {
+  const list = [];
+  for (let offset = 5; offset >= 0; offset--) {
+    const d = new Date(currentYear, currentMonth - 1 - offset, 1);
+    list.push({
+      thang: d.getMonth() + 1,
+      nam: d.getFullYear(),
+      label: `T${d.getMonth() + 1}/${String(d.getFullYear()).slice(-2)}`,
+    });
+  }
+  return list;
+};
+
+const formatCompactVnd = (val) => {
+  if (!val) return "0";
+  if (val >= 1_000_000) {
+    const tr = val / 1_000_000;
+    return `${Number.isInteger(tr) ? tr : tr.toFixed(1)}tr`;
+  }
+  if (val >= 1_000) {
+    return `${Math.round(val / 1_000)}k`;
+  }
+  return String(val);
+};
 
 function Dashboard() {
   const { currentUser } = useAuth();
   const { houses, loadingHouses } = useHouses();
-  const [stats, setStats] = useState({
-    totalHouses: 0,
-    totalRooms: 0,
-    totalBillsThisMonth: 0,
-    totalRevenueThisMonth: 0,
-  });
-  const [recentBills, setRecentBills] = useState([]);
-  const [monthBills, setMonthBills] = useState([]);
-  const [togglingId, setTogglingId] = useState(null);
+  const [rooms, setRooms] = useState([]);
+  const [recentYearBills, setRecentYearBills] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
   const currentYear = now.getFullYear();
+
+  const sixMonthBuckets = useMemo(
+    () => buildLastSixMonths(currentMonth, currentYear),
+    [currentMonth, currentYear]
+  );
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -33,14 +56,8 @@ function Dashboard() {
       try {
         const houseIds = houses.map((h) => h.id);
         if (houseIds.length === 0) {
-          setStats({
-            totalHouses: 0,
-            totalRooms: 0,
-            totalBillsThisMonth: 0,
-            totalRevenueThisMonth: 0,
-          });
-          setRecentBills([]);
-          setMonthBills([]);
+          setRooms([]);
+          setRecentYearBills([]);
           return;
         }
 
@@ -49,7 +66,8 @@ function Dashboard() {
           chunks.push(houseIds.slice(i, i + 30));
         }
 
-        // Fetch rooms and this month's bills in parallel
+        const yearsNeeded = Array.from(new Set(sixMonthBuckets.map((b) => b.nam)));
+
         const [roomSnapshots, billSnapshots] = await Promise.all([
           Promise.all(
             chunks.map((chunk) =>
@@ -62,36 +80,34 @@ function Dashboard() {
                 query(
                   collection(db, "bills"),
                   where("houseId", "in", chunk),
-                  where("thang", "==", currentMonth),
-                  where("nam", "==", currentYear)
+                  where("nam", "in", yearsNeeded)
                 )
               )
             )
           ),
         ]);
 
-        const totalRooms = roomSnapshots.reduce((sum, snap) => sum + snap.size, 0);
-        const allBills = billSnapshots.flatMap((snap) =>
+        const allRooms = roomSnapshots.flatMap((snap) =>
+          snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        );
+        const rawBills = billSnapshots.flatMap((snap) =>
           snap.docs.map((d) => ({ id: d.id, ...d.data() }))
         );
 
-        const totalRevenue = allBills.reduce((sum, b) => sum + (b.tongTien || 0), 0);
-
-        setStats({
-          totalHouses: houses.length,
-          totalRooms,
-          totalBillsThisMonth: allBills.length,
-          totalRevenueThisMonth: totalRevenue,
+        // Khử trùng lặp theo (roomId - tháng - năm), giữ bản mới nhất giống trang Lịch sử hóa đơn
+        const latestMap = {};
+        rawBills.forEach((b) => {
+          const key = `${b.roomId}-${b.thang}-${b.nam}`;
+          const cur = latestMap[key];
+          const bTime = b.createdAt?.toDate?.() || 0;
+          const cTime = cur?.createdAt?.toDate?.() || 0;
+          if (!cur || bTime > cTime) {
+            latestMap[key] = b;
+          }
         });
 
-        // Show latest 5 bills
-        allBills.sort((a, b) => {
-          const aTime = a.createdAt?.toDate?.() || new Date(0);
-          const bTime = b.createdAt?.toDate?.() || new Date(0);
-          return bTime - aTime;
-        });
-        setRecentBills(allBills.slice(0, 5));
-        setMonthBills(allBills);
+        setRooms(allRooms);
+        setRecentYearBills(Object.values(latestMap));
       } catch (error) {
         console.error("Lỗi tải dashboard:", error);
       } finally {
@@ -99,267 +115,469 @@ function Dashboard() {
       }
     };
     fetchDashboardData();
-  }, [currentUser, houses, loadingHouses, currentMonth, currentYear]);
+  }, [currentUser, houses, loadingHouses, sixMonthBuckets]);
 
-  const getHouseName = (houseId) => houses.find((h) => h.id === houseId)?.tenNhaTro || "";
+  const getHouseName = (houseId) =>
+    houses.find((h) => h.id === houseId)?.tenNhaTro || "";
 
-  // Thống kê thu tiền tháng hiện tại
-  const paidAmount = monthBills.reduce((sum, b) => sum + (b.status === "paid" ? Number(b.tongTien) || 0 : 0), 0);
-  const unpaidAmount = stats.totalRevenueThisMonth - paidAmount;
-  const paidPercent = stats.totalRevenueThisMonth > 0 ? Math.round((paidAmount / stats.totalRevenueThisMonth) * 100) : 0;
+  // Phân tích phòng & tỷ lệ lấp đầy
+  const occupancy = useMemo(() => {
+    let occupied = 0;
+    let vacant = 0;
+    let maintenance = 0;
+    rooms.forEach((r) => {
+      const st = getRoomStatus(r);
+      if (st === "occupied") occupied += 1;
+      else if (st === "maintenance") maintenance += 1;
+      else vacant += 1;
+    });
+    const total = rooms.length;
+    const rate = total > 0 ? Math.round((occupied / total) * 100) : 0;
+    return { total, occupied, vacant, maintenance, rate };
+  }, [rooms]);
 
-  const handleToggleStatus = async (bill) => {
-    if (togglingId) return;
-    const nextStatus = bill.status === "paid" ? "unpaid" : "paid";
-    const paidAt = nextStatus === "paid" ? Timestamp.now() : null;
-    setTogglingId(bill.id);
-    try {
-      await updateDoc(doc(db, "bills", bill.id), { status: nextStatus, paidAt });
-      const patch = (b) => (b.id === bill.id ? { ...b, status: nextStatus, paidAt } : b);
-      setRecentBills((prev) => prev.map(patch));
-      setMonthBills((prev) => prev.map(patch));
-      toast.success(nextStatus === "paid" ? `Phòng ${bill.soPhong}: Đã thu tiền` : `Phòng ${bill.soPhong}: Chuyển về Chưa thu`);
-    } catch (error) {
-      console.error("Lỗi cập nhật trạng thái:", error);
-      toast.error("Không thể cập nhật trạng thái thanh toán.");
-    } finally {
-      setTogglingId(null);
-    }
-  };
-
-  const statCards = [
-    {
-      label: "Nhà trọ",
-      value: stats.totalHouses,
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-7 h-7">
-          <path strokeLinecap="round" strokeLinejoin="round" d="m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
-        </svg>
-      ),
-      color: "from-blue-500 to-blue-600",
-      bgLight: "bg-blue-50",
-      textColor: "text-blue-600",
-    },
-    {
-      label: "Tổng phòng",
-      value: stats.totalRooms,
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-7 h-7">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" />
-        </svg>
-      ),
-      color: "from-emerald-500 to-emerald-600",
-      bgLight: "bg-emerald-50",
-      textColor: "text-emerald-600",
-    },
-    {
-      label: `Hóa đơn T${currentMonth}`,
-      value: stats.totalBillsThisMonth,
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-7 h-7">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-        </svg>
-      ),
-      color: "from-violet-500 to-violet-600",
-      bgLight: "bg-violet-50",
-      textColor: "text-violet-600",
-    },
-    {
-      label: `Doanh thu T${currentMonth}`,
-      value: formatCurrency(stats.totalRevenueThisMonth),
-      suffix: "đ",
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-7 h-7">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z" />
-        </svg>
-      ),
-      color: "from-amber-500 to-amber-600",
-      bgLight: "bg-amber-50",
-      textColor: "text-amber-600",
-    },
-  ];
-
-  if (loading) {
-    return (
-      <Skeleton.Page />
+  // Hóa đơn tháng hiện tại & danh sách phòng chưa chốt sổ
+  const currentMonthData = useMemo(() => {
+    const bills = recentYearBills.filter(
+      (b) => Number(b.thang) === currentMonth && Number(b.nam) === currentYear
     );
+    const revenue = bills.reduce((sum, b) => sum + (Number(b.tongTien) || 0), 0);
+    const billedRoomIds = new Set(bills.map((b) => b.roomId));
+    const unbilledRooms = rooms
+      .filter((r) => !billedRoomIds.has(r.id))
+      .sort((a, b) =>
+        String(a.soPhong).localeCompare(String(b.soPhong), undefined, { numeric: true })
+      );
+
+    const latestBills = [...bills].sort((a, b) => {
+      const aTime = a.createdAt?.toDate?.() || new Date(0);
+      const bTime = b.createdAt?.toDate?.() || new Date(0);
+      return bTime - aTime;
+    });
+
+    const billedPercent =
+      rooms.length > 0 ? Math.round(((rooms.length - unbilledRooms.length) / rooms.length) * 100) : 0;
+
+    return {
+      bills,
+      revenue,
+      recentBills: latestBills.slice(0, 6),
+      unbilledRooms,
+      billedCount: rooms.length - unbilledRooms.length,
+      billedPercent,
+    };
+  }, [recentYearBills, rooms, currentMonth, currentYear]);
+
+  // Doanh thu 6 tháng gần nhất
+  const revenueSeries = useMemo(() => {
+    const data = sixMonthBuckets.map((bucket) => {
+      const monthTotal = recentYearBills
+        .filter((b) => Number(b.thang) === bucket.thang && Number(b.nam) === bucket.nam)
+        .reduce((sum, b) => sum + (Number(b.tongTien) || 0), 0);
+      return { ...bucket, total: monthTotal };
+    });
+    const maxVal = Math.max(...data.map((d) => d.total), 1);
+    return { data, maxVal };
+  }, [sixMonthBuckets, recentYearBills]);
+
+  if (loading || loadingHouses) {
+    return <Skeleton.Page />;
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 pb-8">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-7 h-7 text-primary">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10.05 4.575a1.575 1.575 0 1 0-3.15 0v3.026a5.978 5.978 0 0 0-1.083.862L2.94 7.39a1.575 1.575 0 1 0-1.575 2.728l2.878 1.073a5.978 5.978 0 0 0 0 1.618l-2.878 1.073a1.575 1.575 0 1 0 1.575 2.728l2.877-1.073a5.978 5.978 0 0 0 1.083.862v3.026a1.575 1.575 0 0 0 3.15 0v-3.026a5.978 5.978 0 0 0 1.083-.862l2.877 1.073a1.575 1.575 0 0 0 1.575-2.728l-2.878-1.073a5.978 5.978 0 0 0 0-1.618l2.878-1.073a1.575 1.575 0 1 0-1.575-2.728l-2.877 1.073a5.978 5.978 0 0 0-1.083-.862V4.575ZM8.475 12a3.525 3.525 0 1 1 7.05 0 3.525 3.525 0 0 1-7.05 0Z" />
-          </svg>
-          Xin chào, {currentUser?.displayName || currentUser?.email?.split("@")[0]}
-        </h1>
-        <p className="text-gray-500 mt-1">Tổng quan nhà trọ tháng {currentMonth}/{currentYear}</p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">
+            Xin chào, {currentUser?.displayName || currentUser?.email?.split("@")[0]}
+          </h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Tổng quan vận hành nhà trọ kỳ tháng {currentMonth}/{currentYear}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
+          <Link to="/calculate" className="btn btn-primary">
+            Chốt điện nước tháng {currentMonth}
+          </Link>
+        </div>
       </div>
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {statCards.map((card, idx) => (
-          <div key={idx} className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between mb-3">
-              <div className={`w-12 h-12 ${card.bgLight} rounded-xl flex items-center justify-center ${card.textColor}`}>
-                {card.icon}
-              </div>
-            </div>
-            <p className="text-sm font-medium text-gray-500">{card.label}</p>
-            <p className="text-2xl font-bold text-gray-900 mt-1">{card.value}</p>
-          </div>
-        ))}
+      {/* 4 Thẻ chỉ số chính */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <p className="text-xs font-semibold text-slate-500">Tổng số nhà trọ</p>
+          <p className="text-2xl font-extrabold text-slate-900 mt-1.5 tabular-nums">
+            {houses.length}
+          </p>
+          <p className="text-xs text-slate-500 mt-1 tabular-nums">
+            Quy mô {occupancy.total} phòng
+          </p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <p className="text-xs font-semibold text-slate-500">Tỷ lệ lấp đầy phòng</p>
+          <p className="text-2xl font-extrabold text-emerald-600 mt-1.5 tabular-nums">
+            {occupancy.rate}%
+          </p>
+          <p className="text-xs text-slate-500 mt-1 tabular-nums">
+            {occupancy.occupied} đang ở · {occupancy.vacant} phòng trống
+          </p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <p className="text-xs font-semibold text-slate-500">
+            Tiến độ lập hóa đơn T{currentMonth}
+          </p>
+          <p className="text-2xl font-extrabold text-slate-900 mt-1.5 tabular-nums">
+            {currentMonthData.billedCount}/{occupancy.total}
+          </p>
+          <p className="text-xs text-slate-500 mt-1 tabular-nums">
+            {currentMonthData.unbilledRooms.length === 0 && occupancy.total > 0
+              ? "Đã chốt đủ tất cả phòng"
+              : `Còn ${currentMonthData.unbilledRooms.length} phòng chưa chốt`}
+          </p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <p className="text-xs font-semibold text-slate-500">
+            Tổng doanh thu T{currentMonth}/{currentYear}
+          </p>
+          <p className="text-2xl font-extrabold text-primary mt-1.5 tabular-nums">
+            {formatCurrency(currentMonthData.revenue)} đ
+          </p>
+          <p className="text-xs text-slate-500 mt-1 tabular-nums">
+            Từ {currentMonthData.bills.length} hóa đơn đã lập
+          </p>
+        </div>
       </div>
 
-      {/* Tiến độ thu tiền */}
-      {stats.totalBillsThisMonth > 0 && (
-        <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
-          <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
+      {/* Hàng 2: Biểu đồ doanh thu 6 tháng + Tỷ lệ lấp đầy & Phòng chưa chốt */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Biểu đồ doanh thu 6 tháng */}
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-6">
             <div>
-              <p className="text-sm font-bold text-gray-800">Tiến độ thu tiền T{currentMonth}/{currentYear}</p>
-              <p className="text-xs text-gray-500">Đã thu {formatCurrency(paidAmount)} / {formatCurrency(stats.totalRevenueThisMonth)} đ</p>
-            </div>
-            <div className="flex gap-4 text-sm tabular-nums">
-              <span className="text-emerald-700 font-bold">Đã thu: {formatCurrency(paidAmount)} đ</span>
-              <span className="text-amber-700 font-bold">Còn nợ: {formatCurrency(unpaidAmount)} đ</span>
+              <h2 className="text-base font-bold text-slate-900">Biểu đồ doanh thu 6 tháng gần nhất</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Tổng giá trị hóa đơn phát sinh theo từng kỳ (VNĐ)
+              </p>
             </div>
           </div>
-          <div className="w-full h-2.5 bg-amber-100 rounded-full overflow-hidden" role="progressbar" aria-valuenow={paidPercent} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${paidPercent}%` }} />
+
+          <div
+            className="grid grid-cols-6 gap-2 sm:gap-4 items-end h-52 pt-6 pb-2 px-1 border-b border-slate-100"
+            role="img"
+            aria-label="Biểu đồ cột doanh thu 6 tháng gần nhất"
+          >
+            {revenueSeries.data.map((item) => {
+              const isCurrent = item.thang === currentMonth && item.nam === currentYear;
+              const heightPct = item.total > 0 ? Math.max(8, Math.round((item.total / revenueSeries.maxVal) * 100)) : 3;
+              return (
+                <div key={item.label} className="flex flex-col items-center justify-end h-full gap-2 group">
+                  <span
+                    className={`text-[11px] font-semibold tabular-nums ${
+                      isCurrent ? "text-primary font-bold" : "text-slate-500"
+                    }`}
+                    title={`${formatCurrency(item.total)} đ`}
+                  >
+                    {formatCompactVnd(item.total)}
+                  </span>
+                  <div className="w-full max-w-[48px] h-36 bg-slate-100 rounded-t-lg flex items-end overflow-hidden">
+                    <div
+                      className={`w-full rounded-t-lg transition-all duration-300 ${
+                        isCurrent
+                          ? "bg-primary"
+                          : item.total > 0
+                            ? "bg-primary-light/75 group-hover:bg-primary-light"
+                            : "bg-slate-200"
+                      }`}
+                      style={{ height: `${heightPct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-6 gap-2 sm:gap-4 pt-2.5 text-center">
+            {revenueSeries.data.map((item) => {
+              const isCurrent = item.thang === currentMonth && item.nam === currentYear;
+              return (
+                <span
+                  key={item.label}
+                  className={`text-xs tabular-nums ${
+                    isCurrent ? "font-bold text-primary" : "font-medium text-slate-500"
+                  }`}
+                >
+                  {item.label}
+                </span>
+              );
+            })}
           </div>
         </div>
-      )}
 
-      {/* Quick Actions + Recent Bills */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Quick Actions */}
-        <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
-          <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5 text-amber-500">
-              <path strokeLinecap="round" strokeLinejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" />
-            </svg>
-            Thao tác nhanh
-          </h3>
-          <div className="space-y-3">
-            <Link to="/calculate" className="flex items-center gap-3 p-3 rounded-xl bg-primary/5 hover:bg-primary/10 transition-colors group">
-              <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+        {/* Trạng thái phòng & Tiến độ chốt sổ */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-6">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-base font-bold text-slate-900">Tình trạng khai thác phòng</h2>
+              <Link to="/manage" className="text-xs font-semibold text-primary hover:underline">
+                Quản lý phòng
+              </Link>
+            </div>
+
+            {occupancy.total > 0 ? (
+              <>
+                <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex mt-3">
+                  {occupancy.occupied > 0 && (
+                    <div
+                      className="bg-emerald-500 h-full"
+                      style={{ width: `${(occupancy.occupied / occupancy.total) * 100}%` }}
+                      title={`Đang ở: ${occupancy.occupied}`}
+                    />
+                  )}
+                  {occupancy.vacant > 0 && (
+                    <div
+                      className="bg-amber-400 h-full"
+                      style={{ width: `${(occupancy.vacant / occupancy.total) * 100}%` }}
+                      title={`Phòng trống: ${occupancy.vacant}`}
+                    />
+                  )}
+                  {occupancy.maintenance > 0 && (
+                    <div
+                      className="bg-slate-400 h-full"
+                      style={{ width: `${(occupancy.maintenance / occupancy.total) * 100}%` }}
+                      title={`Đang sửa: ${occupancy.maintenance}`}
+                    />
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-4 mt-3 text-xs text-slate-600 tabular-nums">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                    Đang ở: <b className="text-slate-900">{occupancy.occupied}</b>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                    Trống: <b className="text-slate-900">{occupancy.vacant}</b>
+                  </span>
+                  {occupancy.maintenance > 0 && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-slate-400" />
+                      Đang sửa: <b className="text-slate-900">{occupancy.maintenance}</b>
+                    </span>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-slate-500 mt-2">Chưa có dữ liệu phòng.</p>
+            )}
+          </div>
+
+          <div className="pt-5 border-t border-slate-100">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-sm font-bold text-slate-900">
+                Phòng chưa lập hóa đơn T{currentMonth}/{currentYear}
+              </h3>
+              <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                {currentMonthData.billedPercent}% hoàn tất
+              </span>
+            </div>
+
+            {occupancy.total === 0 ? (
+              <p className="text-xs text-slate-500">Hãy thêm nhà trọ để bắt đầu theo dõi.</p>
+            ) : currentMonthData.unbilledRooms.length === 0 ? (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
+                Tất cả {occupancy.total} phòng đã được chốt chỉ số điện nước trong tháng {currentMonth}.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {currentMonthData.unbilledRooms.slice(0, 12).map((r) => (
+                    <span
+                      key={r.id}
+                      title={getHouseName(r.houseId)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold tabular-nums"
+                    >
+                      P.{r.soPhong}
+                    </span>
+                  ))}
+                  {currentMonthData.unbilledRooms.length > 12 && (
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs font-medium">
+                      +{currentMonthData.unbilledRooms.length - 12} phòng khác
+                    </span>
+                  )}
+                </div>
+                <Link
+                  to="/calculate"
+                  className="inline-flex items-center text-xs font-semibold text-primary hover:underline"
+                >
+                  Đi tới trang Tính tiền để chốt số
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Hàng 3: Thao tác nhanh + Hóa đơn gần nhất */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+          <h2 className="text-base font-bold text-slate-900 mb-4">Lối tắt quản lý</h2>
+          <div className="space-y-2.5">
+            <Link
+              to="/calculate"
+              className="flex items-center gap-3 p-3 rounded-xl border border-slate-200/80 hover:border-primary/30 hover:bg-primary/5 transition-colors"
+            >
+              <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.6} stroke="currentColor" className="w-5 h-5" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 15.75V18m-7.5-6.75h.008v.008H8.25v-.008Zm0 2.25h.008v.008H8.25V13.5Zm0 2.25h.008v.008H8.25v-.008Zm0 2.25h.008v.008H8.25V18Zm2.498-6.75h.007v.008h-.007v-.008Zm0 2.25h.007v.008h-.007V13.5Zm0 2.25h.007v.008h-.007v-.008Zm0 2.25h.007v.008h-.007V18Zm2.504-6.75h.008v.008h-.008v-.008Zm0 2.25h.008v.008h-.008V13.5Zm0 2.25h.008v.008h-.008v-.008Zm0 2.25h.008v.008h-.008V18Zm2.498-6.75h.008v.008H15.75v-.008Zm0 2.25h.008v.008H15.75V13.5ZM8.25 6h7.5v2.25h-7.5V6ZM12 2.25c-1.892 0-3.758.11-5.593.322C5.307 2.7 4.5 3.65 4.5 4.757V19.5a2.25 2.25 0 0 0 2.25 2.25h10.5a2.25 2.25 0 0 0 2.25-2.25V4.757c0-1.108-.806-2.057-1.907-2.185A48.507 48.507 0 0 0 12 2.25Z" />
                 </svg>
               </div>
               <div>
-                <p className="font-semibold text-gray-800 text-sm">Tính tiền</p>
-                <p className="text-xs text-gray-500">Nhập chỉ số & tạo hóa đơn</p>
+                <p className="font-semibold text-slate-900 text-sm">Tính tiền phòng</p>
+                <p className="text-xs text-slate-500">Ghi chỉ số trực tiếp hoặc tải Excel</p>
               </div>
             </Link>
 
-            <Link to="/invoices" className="flex items-center gap-3 p-3 rounded-xl bg-violet-50 hover:bg-violet-100 transition-colors group">
-              <div className="w-10 h-10 bg-violet-100 rounded-lg flex items-center justify-center text-violet-600 group-hover:bg-violet-600 group-hover:text-white transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+            <Link
+              to="/invoices"
+              className="flex items-center gap-3 p-3 rounded-xl border border-slate-200/80 hover:border-primary/30 hover:bg-primary/5 transition-colors"
+            >
+              <div className="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600 shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.6} stroke="currentColor" className="w-5 h-5" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
                 </svg>
               </div>
               <div>
-                <p className="font-semibold text-gray-800 text-sm">Lịch sử hóa đơn</p>
-                <p className="text-xs text-gray-500">Xem, xuất & in hóa đơn</p>
+                <p className="font-semibold text-slate-900 text-sm">Lịch sử hóa đơn</p>
+                <p className="text-xs text-slate-500">Xuất ảnh VietQR, ZIP và báo cáo Excel</p>
               </div>
             </Link>
 
-            <Link to="/manage" className="flex items-center gap-3 p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 transition-colors group">
-              <div className="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+            <Link
+              to="/manage"
+              className="flex items-center gap-3 p-3 rounded-xl border border-slate-200/80 hover:border-primary/30 hover:bg-primary/5 transition-colors"
+            >
+              <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.6} stroke="currentColor" className="w-5 h-5" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 21v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21m0 0h4.5V3.545M12.75 21h7.5V10.75M2.25 21h1.5m18 0h-18M2.25 9l4.5-1.636M18.75 3l-1.5.545m0 6.205 3 1m1.5.5-1.5-.5M6.75 7.364V3h-3v18m3-13.636 10.5-3.819" />
                 </svg>
               </div>
               <div>
-                <p className="font-semibold text-gray-800 text-sm">Quản lý nhà trọ</p>
-                <p className="text-xs text-gray-500">Chỉnh sửa phòng & cài đặt</p>
+                <p className="font-semibold text-slate-900 text-sm">Quản lý phòng & Khách thuê</p>
+                <p className="text-xs text-slate-500">Cập nhật khách ở, tiền cọc, đơn giá</p>
               </div>
             </Link>
 
-            <Link to="/create-house" className="flex items-center gap-3 p-3 rounded-xl bg-amber-50 hover:bg-amber-100 transition-colors group">
-              <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            <Link
+              to="/profile"
+              className="flex items-center gap-3 p-3 rounded-xl border border-slate-200/80 hover:border-primary/30 hover:bg-primary/5 transition-colors"
+            >
+              <div className="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600 shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.6} stroke="currentColor" className="w-5 h-5" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Z" />
                 </svg>
               </div>
               <div>
-                <p className="font-semibold text-gray-800 text-sm">Thêm nhà trọ</p>
-                <p className="text-xs text-gray-500">Tạo nhà trọ mới</p>
+                <p className="font-semibold text-slate-900 text-sm">Cấu hình ngân hàng VietQR</p>
+                <p className="text-xs text-slate-500">Thiết lập tài khoản nhận tiền trên hóa đơn</p>
               </div>
             </Link>
           </div>
         </div>
 
-        {/* Recent Bills */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
-          <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5 text-violet-500">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
-            </svg>
-            Hóa đơn gần nhất (T{currentMonth})
-          </h3>
-          {recentBills.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray-100">
-                    <th className="text-left text-xs font-bold text-gray-500 uppercase pb-3">Nhà trọ</th>
-                    <th className="text-center text-xs font-bold text-gray-500 uppercase pb-3">Phòng</th>
-                    <th className="text-right text-xs font-bold text-gray-500 uppercase pb-3">Tiền phòng</th>
-                    <th className="text-right text-xs font-bold text-gray-500 uppercase pb-3">Điện</th>
-                    <th className="text-right text-xs font-bold text-gray-500 uppercase pb-3">Nước</th>
-                    <th className="text-right text-xs font-bold text-gray-500 uppercase pb-3">Dịch vụ</th>
-                    <th className="text-right text-xs font-bold text-gray-500 uppercase pb-3 font-extrabold">Tổng</th>
-                    <th className="text-center text-xs font-bold text-gray-500 uppercase pb-3">Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {recentBills.map((bill) => (
-                    <tr key={bill.id} className="hover:bg-gray-50 transition">
-                      <td className="py-3 text-sm text-gray-700 font-medium">{getHouseName(bill.houseId)}</td>
-                      <td className="py-3 text-center">
-                        <span className="inline-block bg-primary/5 text-primary font-bold px-2.5 py-0.5 rounded-lg text-sm border border-primary/10">
-                          {bill.soPhong}
-                        </span>
-                      </td>
-                      <td className="py-3 text-sm text-right text-gray-600">{formatCurrency(bill.tienPhong)}</td>
-                      <td className="py-3 text-sm text-right text-gray-600">{formatCurrency(bill.tienDien)}</td>
-                      <td className="py-3 text-sm text-right text-gray-600">{formatCurrency(bill.tienNuoc)}</td>
-                      <td className="py-3 text-sm text-right text-gray-600">{formatCurrency((bill.tienRac || 0) + (bill.tienInternet || 0))}</td>
-                      <td className="py-3 text-sm text-right font-bold text-primary-dark tabular-nums">{formatCurrency(bill.tongTien)}</td>
-                      <td className="py-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleStatus(bill)}
-                          disabled={togglingId === bill.id}
-                          aria-label={`Đổi trạng thái thanh toán phòng ${bill.soPhong}`}
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border transition disabled:opacity-50 ${bill.status === "paid"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                            : "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"}`}
-                        >
-                          {bill.status === "paid" ? "Đã thu" : "Chưa thu"}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="text-center py-8 text-gray-400">
-              <p className="text-sm">Chưa có hóa đơn nào trong tháng {currentMonth}.</p>
-              <Link to="/calculate" className="text-primary text-sm font-medium hover:underline mt-2 inline-block">
-                → Tạo hóa đơn ngay
+        {/* Hóa đơn mới lập trong tháng */}
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-bold text-slate-900">
+              Hóa đơn vừa lập (Tháng {currentMonth}/{currentYear})
+            </h2>
+            {currentMonthData.recentBills.length > 0 && (
+              <Link to="/invoices" className="text-xs font-semibold text-primary hover:underline">
+                Xem tất cả
               </Link>
-            </div>
-          )}
-          {recentBills.length > 0 && (
-            <div className="mt-4 text-center">
-              <Link to="/invoices" className="text-primary text-sm font-medium hover:underline">
-                Xem tất cả hóa đơn →
+            )}
+          </div>
+
+          {currentMonthData.recentBills.length > 0 ? (
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
+                      <th className="text-left pb-3">Nhà trọ</th>
+                      <th className="text-center pb-3">Phòng</th>
+                      <th className="text-right pb-3">Tiền phòng</th>
+                      <th className="text-right pb-3">Điện + Nước</th>
+                      <th className="text-right pb-3">Dịch vụ</th>
+                      <th className="text-right pb-3">Tổng cộng</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 tabular-nums">
+                    {currentMonthData.recentBills.map((bill) => (
+                      <tr key={bill.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3 font-sans font-medium text-slate-800">
+                          <div>{getHouseName(bill.houseId)}</div>
+                          {bill.tenKhach && (
+                            <div className="text-xs text-slate-400 font-normal">{bill.tenKhach}</div>
+                          )}
+                        </td>
+                        <td className="py-3 text-center">
+                          <span className="inline-block bg-primary/10 text-primary font-bold px-2.5 py-0.5 rounded-lg text-xs">
+                            P.{bill.soPhong}
+                          </span>
+                        </td>
+                        <td className="py-3 text-right text-slate-600">{formatCurrency(bill.tienPhong)}</td>
+                        <td className="py-3 text-right text-slate-600">
+                          {formatCurrency((Number(bill.tienDien) || 0) + (Number(bill.tienNuoc) || 0))}
+                        </td>
+                        <td className="py-3 text-right text-slate-600">
+                          {formatCurrency((Number(bill.tienRac) || 0) + (Number(bill.tienInternet) || 0))}
+                        </td>
+                        <td className="py-3 text-right font-bold text-primary">
+                          {formatCurrency(bill.tongTien)} đ
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="space-y-3 md:hidden">
+                {currentMonthData.recentBills.map((bill) => (
+                  <div
+                    key={bill.id}
+                    className="p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="inline-flex items-center justify-center bg-primary/10 text-primary font-bold px-2.5 py-1 rounded-lg text-xs tabular-nums shrink-0">
+                        P.{bill.soPhong}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 truncate">
+                          {getHouseName(bill.houseId)}
+                        </p>
+                        {bill.tenKhach && (
+                          <p className="text-xs text-slate-500 truncate">{bill.tenKhach}</p>
+                        )}
+                      </div>
+                    </div>
+                    <span className="text-sm font-extrabold text-primary tabular-nums shrink-0">
+                      {formatCurrency(bill.tongTien)} đ
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="text-center py-10 text-slate-500 border border-dashed border-slate-200 rounded-xl">
+              <p className="text-sm">Chưa có hóa đơn nào được lập trong tháng {currentMonth}/{currentYear}.</p>
+              <Link to="/calculate" className="text-primary text-sm font-semibold hover:underline mt-2 inline-block">
+                Bắt đầu tính tiền tháng {currentMonth}
               </Link>
             </div>
           )}
