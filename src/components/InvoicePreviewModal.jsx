@@ -1,8 +1,10 @@
 import React, { useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { toBlob } from "html-to-image";
 import { saveAs } from "file-saver";
 import { toast } from "react-toastify";
 import InvoiceImagePreview from "./InvoiceImagePreview";
+import { hasHouseBillingInfo } from "../utils/vietqr";
 
 function InvoicePreviewModal({ isOpen, onClose, bill, houseDetails, billingInfo }) {
   const previewRef = useRef();
@@ -19,6 +21,8 @@ function InvoicePreviewModal({ isOpen, onClose, bill, houseDetails, billingInfo 
   }, [isOpen, onClose]);
 
   if (!isOpen || !bill) return null;
+
+  const hasBankInfo = hasHouseBillingInfo(billingInfo || houseDetails);
 
   const handleCopy = async () => {
     if (!previewRef.current) return;
@@ -111,6 +115,21 @@ function InvoicePreviewModal({ isOpen, onClose, bill, houseDetails, billingInfo 
             </button>
           </div>
         </div>
+
+        {!hasBankInfo && bill.houseId && (
+          <div className="mb-3 mx-1 px-4 py-2.5 rounded-xl bg-amber-950/80 border border-amber-500/40 text-amber-100 text-xs flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Nhà trọ <b>{houseDetails?.tenNhaTro || "này"}</b> chưa cài đặt tài khoản ngân hàng riêng nên phiếu thu không hiển thị mã QR.
+            </span>
+            <Link
+              to={`/manage?houseId=${bill.houseId}&tab=bank`}
+              onClick={onClose}
+              className="font-bold text-amber-300 hover:text-white underline whitespace-nowrap"
+            >
+              Cài đặt VietQR cho nhà trọ này →
+            </Link>
+          </div>
+        )}
 
         <div
           className="flex-1 overflow-auto flex items-start justify-center p-2 sm:p-4 py-6"

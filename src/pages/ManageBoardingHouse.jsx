@@ -11,9 +11,14 @@ import {
 } from "firebase/firestore";
 import { createChunkedBatch } from "../utils/chunkedBatch";
 import { toast } from "react-toastify";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { formatCurrency, unformatCurrency } from "../utils/formatters";
+import {
+  EMPTY_HOUSE_BILLING_INFO,
+  extractHouseBillingInfo,
+  normalizeHouseBillingPayload,
+} from "../utils/vietqr";
 import ConfirmModal from "../components/ui/ConfirmModal";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
@@ -26,8 +31,19 @@ import HouseSettingsForm from "../components/manage/HouseSettingsForm";
 import RoomList from "../components/manage/RoomList";
 import RoomForm from "../components/manage/RoomForm";
 
+const buildHouseFormFromDoc = (house) => ({
+  tenNhaTro: house?.tenNhaTro || "",
+  phiRac: house?.phiRac ?? "",
+  phiInternet: house?.phiInternet ?? "",
+  giaDien: house?.giaDien ?? "",
+  giaNuoc: house?.giaNuoc ?? "",
+  ngayTinhTien: house?.ngayTinhTien ?? "",
+  ...extractHouseBillingInfo(house),
+});
+
 function ManageBoardingHouse() {
   const { currentUser } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { houses, setHouses, loadingHouses, refetchHouses } = useHouses();
   const [selectedHouseId, setSelectedHouseId] = useState("");
   const [houseForm, setHouseForm] = useState({
@@ -37,6 +53,7 @@ function ManageBoardingHouse() {
     giaDien: "",
     giaNuoc: "",
     ngayTinhTien: "",
+    ...EMPTY_HOUSE_BILLING_INFO,
   });
 
   const [rooms, setRooms] = useState([]);
@@ -59,6 +76,8 @@ function ManageBoardingHouse() {
   });
 
   const [isEditingHouse, setIsEditingHouse] = useState(false);
+  const [houseModalTab, setHouseModalTab] = useState("pricing");
+  const pendingOpenTabRef = React.useRef(null);
   const [isAddingRoom, setIsAddingRoom] = useState(false);
   const [newRoomForm, setNewRoomForm] = useState({
     soPhong: "",
@@ -71,12 +90,38 @@ function ManageBoardingHouse() {
   const [loadingRoom, setLoadingRoom] = useState(false);
   const { confirmState, showConfirm, hideConfirm } = useConfirm();
 
-  // Tự động chọn nhà trọ đầu tiên để người dùng thấy ngay lưới thẻ phòng
+  // Tự động chọn nhà trọ (hỗ trợ deep-link ?houseId=...&tab=bank từ Dashboard / Hóa đơn / Hồ sơ)
   useEffect(() => {
-    if (!selectedHouseId && houses.length > 0) {
-      setSelectedHouseId(houses[0].id);
+    if (houses.length === 0) return;
+    const paramHouseId = searchParams.get("houseId");
+    const paramTab = searchParams.get("tab");
+
+    const targetHouseId =
+      paramHouseId && houses.some((h) => h.id === paramHouseId)
+        ? paramHouseId
+        : selectedHouseId || houses[0].id;
+
+    if (paramTab === "bank" || paramTab === "pricing") {
+      if (targetHouseId === selectedHouseId) {
+        const currentHouse = houses.find((h) => h.id === targetHouseId);
+        if (currentHouse) setHouseForm(buildHouseFormFromDoc(currentHouse));
+        setSelectedRoomId("");
+        setIsAddingRoom(false);
+        setHouseModalTab(paramTab);
+        setIsEditingHouse(true);
+      } else {
+        pendingOpenTabRef.current = paramTab;
+      }
     }
-  }, [houses, selectedHouseId]);
+
+    if (targetHouseId !== selectedHouseId) {
+      setSelectedHouseId(targetHouseId);
+    }
+
+    if (paramHouseId || paramTab) {
+      setSearchParams({}, { replace: true });
+    }
+  }, [houses, searchParams, selectedHouseId, setSearchParams]);
 
   // Đóng các hộp thoại chỉnh sửa khi nhấn phím Escape (khi không có ConfirmModal đang mở)
   useEffect(() => {
@@ -109,22 +154,32 @@ function ManageBoardingHouse() {
     if (!selectedHouseId) return;
     const house = houses.find((h) => h.id === selectedHouseId);
     if (house) {
-      setHouseForm({
-        tenNhaTro: house.tenNhaTro || "",
-        phiRac: house.phiRac ?? "",
-        phiInternet: house.phiInternet ?? "",
-        giaDien: house.giaDien ?? "",
-        giaNuoc: house.giaNuoc ?? "",
-        ngayTinhTien: house.ngayTinhTien ?? "",
-      });
+      setHouseForm(buildHouseFormFromDoc(house));
     }
     fetchRooms(selectedHouseId);
     setSelectedRoomId("");
     setIsAddingRoom(false);
-    setIsEditingHouse(false);
+    if (pendingOpenTabRef.current) {
+      setHouseModalTab(pendingOpenTabRef.current);
+      setIsEditingHouse(true);
+      pendingOpenTabRef.current = null;
+    } else {
+      setIsEditingHouse(false);
+    }
   }, [selectedHouseId, houses]);
 
   const selectedHouse = houses.find((h) => h.id === selectedHouseId) || null;
+  const selectedHouseBilling = extractHouseBillingInfo(selectedHouse);
+
+  const openHouseSettings = (tab = "pricing") => {
+    if (selectedHouse) {
+      setHouseForm(buildHouseFormFromDoc(selectedHouse));
+    }
+    setSelectedRoomId("");
+    setIsAddingRoom(false);
+    setHouseModalTab(tab);
+    setIsEditingHouse(true);
+  };
 
   const handleSelectRoom = (roomId) => {
     setSelectedRoomId(roomId);
@@ -164,6 +219,7 @@ function ManageBoardingHouse() {
         giaDien: Number(unformatCurrency(houseForm.giaDien)) || 0,
         giaNuoc: Number(unformatCurrency(houseForm.giaNuoc)) || 0,
         ngayTinhTien: parseInt(houseForm.ngayTinhTien, 10) || 1,
+        ...normalizeHouseBillingPayload(houseForm),
       });
       toast.success("Đã lưu cấu hình nhà trọ!");
       setIsEditingHouse(false);
@@ -330,7 +386,7 @@ function ManageBoardingHouse() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Quản lý nhà trọ & Phòng</h1>
           <p className="text-sm text-slate-600 mt-1">
-            Theo dõi tình trạng phòng, thông tin khách thuê và bảng giá dịch vụ
+            Theo dõi tình trạng phòng, khách thuê, bảng giá dịch vụ và mã VietQR riêng từng nhà trọ
           </p>
         </div>
       </div>
@@ -374,17 +430,24 @@ function ManageBoardingHouse() {
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Button
                     variant="secondary"
-                    onClick={() => {
-                      setSelectedRoomId("");
-                      setIsAddingRoom(false);
-                      setIsEditingHouse(true);
-                    }}
+                    onClick={() => openHouseSettings("pricing")}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.6} stroke="currentColor" className="w-4 h-4" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                     </svg>
                     Cấu hình đơn giá
+                  </Button>
+
+                  <Button
+                    variant="secondary"
+                    onClick={() => openHouseSettings("bank")}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.6} stroke="currentColor" className="w-4 h-4 text-primary" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 6.75h.75v.75h-.75v-.75ZM6.75 16.5h.75v.75h-.75v-.75ZM16.5 6.75h.75v.75h-.75v-.75ZM13.5 13.5h.75v.75h-.75v-.75ZM13.5 19.5h.75v.75h-.75v-.75ZM19.5 13.5h.75v.75h-.75v-.75ZM19.5 19.5h.75v.75h-.75v-.75ZM16.5 16.5h.75v.75h-.75v-.75Z" />
+                    </svg>
+                    Ngân hàng & VietQR
                   </Button>
 
                   <Button
@@ -401,9 +464,9 @@ function ManageBoardingHouse() {
               )}
             </div>
 
-            {/* Tóm tắt đơn giá nhà trọ đang chọn */}
+            {/* Tóm tắt đơn giá & tài khoản nhận tiền riêng của nhà trọ đang chọn */}
             {selectedHouse && (
-              <div className="flex flex-wrap gap-x-6 gap-y-2 pt-3.5 border-t border-slate-100 text-xs text-slate-600 tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 pt-3.5 border-t border-slate-100 text-xs text-slate-600 tabular-nums">
                 <span>
                   Điện: <b className="text-slate-900">{formatCurrency(selectedHouse.giaDien || 0)} đ/kWh</b>
                 </span>
@@ -419,6 +482,52 @@ function ManageBoardingHouse() {
                 <span>
                   Ngày chốt sổ: <b className="text-slate-900">Ngày {selectedHouse.ngayTinhTien || 1}</b>
                 </span>
+
+                <button
+                  type="button"
+                  onClick={() => openHouseSettings("bank")}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-sans font-semibold transition-colors cursor-pointer ${
+                    selectedHouseBilling.bankBin && selectedHouseBilling.bankAccount
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100/80"
+                      : selectedHouseBilling.qrCodeUrl ||
+                          selectedHouseBilling.bankName ||
+                          selectedHouseBilling.bankAccount
+                        ? "bg-blue-50 border-blue-200 text-blue-800 hover:bg-blue-100/80"
+                        : "bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100/80"
+                  }`}
+                >
+                  {selectedHouseBilling.bankBin && selectedHouseBilling.bankAccount ? (
+                    <>
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
+                      <span>
+                        VietQR: <b>{selectedHouseBilling.bankName}</b> ·{" "}
+                        <span className="tabular-nums">{selectedHouseBilling.bankAccount}</span>
+                        {selectedHouseBilling.bankHolder
+                          ? ` (${selectedHouseBilling.bankHolder})`
+                          : ""}
+                      </span>
+                    </>
+                  ) : selectedHouseBilling.qrCodeUrl ||
+                    selectedHouseBilling.bankName ||
+                    selectedHouseBilling.bankAccount ? (
+                    <>
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
+                      <span>
+                        Nhận tiền:{" "}
+                        <b>
+                          {[selectedHouseBilling.bankName, selectedHouseBilling.bankAccount]
+                            .filter(Boolean)
+                            .join(" · ") || "Ảnh QR tĩnh"}
+                        </b>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                      <span>Chưa cài ngân hàng / QR — Cài đặt ngay</span>
+                    </>
+                  )}
+                </button>
               </div>
             )}
           </div>
@@ -453,14 +562,14 @@ function ManageBoardingHouse() {
             className="absolute inset-0 bg-slate-900/50 backdrop-blur-xs"
             onClick={() => setIsEditingHouse(false)}
           />
-          <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full max-h-[90vh] overflow-y-auto p-6">
+          <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-100">
               <div>
                 <h2 id="house-settings-modal-title" className="text-lg font-bold text-slate-900">
-                  Cấu hình nhà trọ
+                  Cấu hình nhà trọ — {selectedHouse?.tenNhaTro}
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Đơn giá điện, nước, phí dịch vụ áp dụng chung khi tính tiền
+                  Đơn giá dịch vụ và tài khoản ngân hàng / mã VietQR riêng của nhà trọ này
                 </p>
               </div>
               <button
@@ -482,6 +591,8 @@ function ManageBoardingHouse() {
               handleDeleteHouse={handleDeleteHouse}
               loadingHouse={loadingHouse}
               onClose={() => setIsEditingHouse(false)}
+              activeTab={houseModalTab}
+              setActiveTab={setHouseModalTab}
             />
           </div>
         </div>

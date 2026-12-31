@@ -157,7 +157,7 @@ function Navigation() {
                         onClick={() => setIsDropdownOpen(false)}
                         className="px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
                       >
-                        Thiết lập tài khoản & VietQR
+                        Thiết lập tài khoản
                       </Link>
 
                       {currentUser.role === "admin" && (

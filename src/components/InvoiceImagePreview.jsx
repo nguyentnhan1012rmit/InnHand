@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { formatCurrency } from "../utils/formatters";
-import { generateVietQrUrl } from "../utils/vietqr";
+import { extractHouseBillingInfo, generateVietQrUrl } from "../utils/vietqr";
 
 function InvoiceImagePreview({ bill, houseName, billingInfo }) {
-  const { qrCodeUrl, bankBin, bankName, bankAccount, bankHolder } = billingInfo || {};
+  const { qrCodeUrl, bankBin, bankName, bankAccount, bankHolder } = extractHouseBillingInfo(
+    billingInfo || houseName
+  );
 
   const {
     soPhong,

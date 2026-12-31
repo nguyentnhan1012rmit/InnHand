@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { VIETQR_BANKS, generateVietQrUrl, resolveBankBin, searchVietQrBanks } from '../utils/vietqr';
+import {
+    VIETQR_BANKS,
+    extractHouseBillingInfo,
+    generateVietQrUrl,
+    hasHouseBillingInfo,
+    normalizeHouseBillingPayload,
+    resolveBankBin,
+    searchVietQrBanks,
+} from '../utils/vietqr';
 
 describe('VietQR helpers', () => {
     it('contains comprehensive Vietnamese bank list including recent rebrands', () => {
@@ -58,5 +66,69 @@ describe('VietQR helpers', () => {
     it('omits amount when it is zero or negative', () => {
         const url = generateVietQrUrl({ bankBin: '970422', bankAccount: '123', amount: -5 });
         expect(new URL(url).searchParams.has('amount')).toBe(false);
+    });
+
+    it('extracts and normalizes isolated per-house billing info without cross-house leakage', () => {
+        const houseA = {
+            tenNhaTro: 'Nhà trọ A',
+            bankBin: '970436',
+            bankAccount: '0011 2233 44',
+            bankHolder: 'nguyen van a',
+        };
+        const houseB = {
+            tenNhaTro: 'Nhà trọ B',
+            bankName: 'TPBank',
+            bankAccount: '99887766',
+            bankHolder: 'tran thi b',
+        };
+        const houseUnconfigured = {
+            tenNhaTro: 'Nhà trọ C',
+            giaDien: 3500,
+        };
+
+        expect(extractHouseBillingInfo(houseA)).toEqual({
+            bankBin: '970436',
+            bankName: 'Vietcombank',
+            bankAccount: '0011223344',
+            bankHolder: 'NGUYEN VAN A',
+            qrCodeUrl: '',
+        });
+        expect(extractHouseBillingInfo(houseB)).toEqual({
+            bankBin: '970423',
+            bankName: 'TPBank',
+            bankAccount: '99887766',
+            bankHolder: 'TRAN THI B',
+            qrCodeUrl: '',
+        });
+        expect(extractHouseBillingInfo(houseUnconfigured)).toEqual({
+            bankBin: '',
+            bankName: '',
+            bankAccount: '',
+            bankHolder: '',
+            qrCodeUrl: '',
+        });
+
+        expect(hasHouseBillingInfo(houseA)).toBe(true);
+        expect(hasHouseBillingInfo(houseB)).toBe(true);
+        expect(hasHouseBillingInfo(houseUnconfigured)).toBe(false);
+        expect(hasHouseBillingInfo(null)).toBe(false);
+    });
+
+    it('normalizes house billing payload cleanly before writing to Firestore', () => {
+        expect(
+            normalizeHouseBillingPayload({
+                bankBin: '970422',
+                bankName: 'MB',
+                bankAccount: ' 123 456 789 ',
+                bankHolder: '  le van c ',
+                qrCodeUrl: 'data:image/jpeg;base64,abc',
+            })
+        ).toEqual({
+            bankBin: '970422',
+            bankName: 'MBBank',
+            bankAccount: '123456789',
+            bankHolder: 'LE VAN C',
+            qrCodeUrl: 'data:image/jpeg;base64,abc',
+        });
     });
 });

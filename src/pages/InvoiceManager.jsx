@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { Link } from "react-router-dom";
 import { db } from "../firebaseConfig";
-import { collection, getDocs, query, where, doc, getDoc, deleteDoc, updateDoc } from "firebase/firestore";
+import { collection, getDocs, query, where, doc, deleteDoc, updateDoc } from "firebase/firestore";
 
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import * as XLSX from "xlsx";
 import { formatCurrency } from "../utils/formatters";
-import { useAuth } from "../context/AuthContext";
+import { hasHouseBillingInfo } from "../utils/vietqr";
 
 import ExportInvoiceAsImage from "../components/ExportInvoiceAsImage";
 import ExportAllInvoicesAsZip from "../components/ExportAllInvoicesAsZip";
@@ -19,7 +20,6 @@ import Button from "../components/ui/Button";
 import { toast } from "react-toastify";
 
 function InvoiceManager() {
-  const { currentUser } = useAuth();
   const { houses, loadingHouses } = useHouses();
   const [bills, setBills] = useState([]);
   const [filteredBills, setFilteredBills] = useState([]);
@@ -32,14 +32,6 @@ function InvoiceManager() {
   const [loading, setLoading] = useState(false);
 
   const [sortConfig, setSortConfig] = useState({ key: "house", direction: "asc" });
-
-  const [billingInfo, setBillingInfo] = useState({
-    bankBin: "",
-    bankName: "",
-    bankAccount: "",
-    bankHolder: "",
-    qrCodeUrl: "",
-  });
 
   const [previewBill, setPreviewBill] = useState(null);
   const { confirmState, showConfirm, hideConfirm } = useConfirm();
@@ -82,29 +74,6 @@ function InvoiceManager() {
       },
     });
   };
-
-  useEffect(() => {
-    const fetchBillingInfo = async () => {
-      if (!currentUser?.uid) return;
-      try {
-        const userDocRef = doc(db, "users", currentUser.uid);
-        const userSnap = await getDoc(userDocRef);
-        if (userSnap.exists()) {
-          const data = userSnap.data();
-          setBillingInfo({
-            bankBin: data.bankBin || "",
-            bankName: data.bankName || "",
-            bankAccount: data.bankAccount || "",
-            bankHolder: data.bankHolder || "",
-            qrCodeUrl: data.qrCodeUrl || "",
-          });
-        }
-      } catch (error) {
-        console.error("Lỗi tải thông tin thanh toán:", error);
-      }
-    };
-    fetchBillingInfo();
-  }, [currentUser]);
 
   useEffect(() => {
     const fetchBillsByMonth = async () => {
@@ -389,10 +358,23 @@ function InvoiceManager() {
               thang={selectedMonth}
               nam={selectedYear}
               houses={houses}
-              billingInfo={billingInfo}
             />
           </div>
         </div>
+
+        {selectedHouseId && !hasHouseBillingInfo(getHouseDetails(selectedHouseId)) && (
+          <div className="mt-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Nhà trọ <b>{getHouseName(selectedHouseId)}</b> chưa được cài đặt tài khoản ngân hàng riêng — phiếu thu xuất ra sẽ không hiển thị mã QR để tránh nhầm người nhận.
+            </span>
+            <Link
+              to={`/manage?houseId=${selectedHouseId}&tab=bank`}
+              className="font-bold text-amber-800 hover:text-amber-950 underline whitespace-nowrap"
+            >
+              Cài đặt VietQR cho nhà trọ này →
+            </Link>
+          </div>
+        )}
 
         {/* Thống kê tổng hợp kỳ đang chọn */}
         {filteredBills.length > 0 && (
@@ -524,7 +506,6 @@ function InvoiceManager() {
                           <ExportInvoiceAsImage
                             bill={bill}
                             houseDetails={getHouseDetails(bill.houseId)}
-                            billingInfo={billingInfo}
                           />
 
                           <button
@@ -620,7 +601,6 @@ function InvoiceManager() {
                   <ExportInvoiceAsImage
                     bill={bill}
                     houseDetails={getHouseDetails(bill.houseId)}
-                    billingInfo={billingInfo}
                     showLabel
                   />
 
@@ -658,7 +638,6 @@ function InvoiceManager() {
           onClose={() => setPreviewBill(null)}
           bill={previewBill}
           houseDetails={getHouseDetails(previewBill.houseId)}
-          billingInfo={billingInfo}
         />
       )}
 

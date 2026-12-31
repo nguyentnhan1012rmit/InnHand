@@ -472,7 +472,7 @@ function Dashboard() {
             </Link>
 
             <Link
-              to="/profile"
+              to="/manage?tab=bank"
               className="flex items-center gap-3 p-3 rounded-xl border border-slate-200/80 hover:border-primary/30 hover:bg-primary/5 transition-colors"
             >
               <div className="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600 shrink-0">
@@ -481,8 +481,8 @@ function Dashboard() {
                 </svg>
               </div>
               <div>
-                <p className="font-semibold text-slate-900 text-sm">Cấu hình ngân hàng VietQR</p>
-                <p className="text-xs text-slate-500">Thiết lập tài khoản nhận tiền trên hóa đơn</p>
+                <p className="font-semibold text-slate-900 text-sm">Cấu hình VietQR từng nhà trọ</p>
+                <p className="text-xs text-slate-500">Thiết lập ngân hàng nhận tiền riêng cho mỗi nhà trọ</p>
               </div>
             </Link>
           </div>

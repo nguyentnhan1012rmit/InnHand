@@ -3,13 +3,15 @@ import { db } from "../firebaseConfig";
 import { collection, addDoc } from "firebase/firestore";
 import { toast } from "react-toastify";
 import { formatCurrency, unformatCurrency } from "../utils/formatters";
+import { EMPTY_HOUSE_BILLING_INFO, normalizeHouseBillingPayload } from "../utils/vietqr";
 import CurrencyInput from "../components/ui/CurrencyInput";
 import ConfirmModal from "../components/ui/ConfirmModal";
+import HouseBankQrFields from "../components/manage/HouseBankQrFields";
 import { useConfirm } from "../hooks/useConfirm";
-import { useAuth } from "../context/AuthContext"; // <--- Import Auth
+import { useAuth } from "../context/AuthContext";
 
 function CreateBoardingHouse() {
-  const { currentUser } = useAuth(); // <--- Lấy user hiện tại
+  const { currentUser } = useAuth();
   const { confirmState, showConfirm, hideConfirm } = useConfirm();
   const [tenNhaTro, setTenNhaTro] = useState("");
   const [soPhong, setSoPhong] = useState(0);
@@ -18,6 +20,7 @@ function CreateBoardingHouse() {
   const [giaDien, setGiaDien] = useState("");
   const [giaNuoc, setGiaNuoc] = useState("");
   const [ngayTinhTien, setNgayTinhTien] = useState("");
+  const [bankInfo, setBankInfo] = useState({ ...EMPTY_HOUSE_BILLING_INFO });
   const [phongData, setPhongData] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -80,6 +83,7 @@ function CreateBoardingHouse() {
         setGiaDien("");
         setGiaNuoc("");
         setNgayTinhTien("");
+        setBankInfo({ ...EMPTY_HOUSE_BILLING_INFO });
         setPhongData([]);
       }
     });
@@ -119,7 +123,7 @@ function CreateBoardingHouse() {
 
     setLoading(true);
     try {
-      // 1. Tạo Nhà Trọ có gắn ownerId
+      // 1. Tạo Nhà Trọ có gắn ownerId và thông tin ngân hàng/QR riêng
       const houseRef = await addDoc(collection(db, "boarding_houses"), {
         tenNhaTro: tenNhaTro.trim(),
         phiRac: parseInt(unformatCurrency(phiRac)) || 0,
@@ -128,7 +132,8 @@ function CreateBoardingHouse() {
         giaNuoc: parseInt(unformatCurrency(giaNuoc)) || 0,
         ngayTinhTien: parseInt(ngayTinhTien) || 1,
         soPhong: parseInt(soPhong),
-        ownerId: currentUser.uid, // <--- QUAN TRỌNG: Gắn chủ sở hữu
+        ...normalizeHouseBillingPayload(bankInfo),
+        ownerId: currentUser.uid,
         createdAt: new Date(),
       });
 
@@ -165,6 +170,7 @@ function CreateBoardingHouse() {
       setGiaDien("");
       setGiaNuoc("");
       setNgayTinhTien("");
+      setBankInfo({ ...EMPTY_HOUSE_BILLING_INFO });
       setPhongData([]);
 
     } catch (err) {
@@ -277,6 +283,28 @@ function CreateBoardingHouse() {
               placeholder="VD: 15"
             />
           </div>
+        </div>
+
+        <div className="bg-slate-50/70 p-5 sm:p-6 rounded-2xl border border-slate-200 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-200/80">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Tài khoản nhận tiền & Mã VietQR riêng của nhà trọ
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Mỗi nhà trọ sử dụng tài khoản ngân hàng / mã QR người nhận riêng biệt trên phiếu thu
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-2.5 py-1 rounded-lg">
+              Tùy chọn (có thể cài đặt sau)
+            </span>
+          </div>
+
+          <HouseBankQrFields
+            value={bankInfo}
+            onChange={setBankInfo}
+            houseName={tenNhaTro}
+          />
         </div>
 
         {phongData.length > 0 && (

@@ -9,7 +9,7 @@ const FAQS = [
   },
   {
     q: "Mã QR trên phiếu thu hoạt động như thế nào?",
-    a: "Bạn chỉ cần chọn ngân hàng nhận tiền (hỗ trợ hơn 70 ngân hàng và ví điện tử tại Việt Nam) và nhập số tài khoản trong mục Thiết lập tài khoản. Mỗi phiếu thu xuất ra sẽ tự nhúng đúng số tiền và nội dung chuyển khoản của từng phòng.",
+    a: "Bạn có thể thiết lập tài khoản ngân hàng nhận tiền riêng biệt cho từng nhà trọ (hỗ trợ hơn 70 ngân hàng và ví điện tử tại Việt Nam). Mỗi phiếu thu xuất ra sẽ tự nhúng đúng người nhận của nhà trọ đó kèm số tiền và nội dung chuyển khoản từng phòng.",
   },
   {
     q: "Dữ liệu phòng trọ và hóa đơn có bị mất khi đổi điện thoại hay máy tính không?",

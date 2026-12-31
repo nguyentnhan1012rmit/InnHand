@@ -33,7 +33,7 @@ const waitForBatchRender = async (batchBills, refsMap) => {
   );
 };
 
-function ExportAllInvoicesAsZip({ bills, houseName, thang, nam, houses = [], billingInfo }) {
+function ExportAllInvoicesAsZip({ bills, houseName, thang, nam, houses = [] }) {
   const batchRefs = useRef({});
   const [activeBatch, setActiveBatch] = useState([]);
   const [exportProgress, setExportProgress] = useState(null);
@@ -147,7 +147,7 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam, houses = [], bil
                 }}
                 className="bg-white p-4"
               >
-                <InvoiceImagePreview bill={bill} houseName={currentHouse} billingInfo={billingInfo} />
+                <InvoiceImagePreview bill={bill} houseName={currentHouse} />
               </div>
             );
           })}

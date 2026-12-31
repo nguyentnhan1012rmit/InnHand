@@ -194,3 +194,67 @@ export const generateVietQrUrl = ({
   const queryString = params.toString();
   return queryString ? `${baseUrl}?${queryString}` : baseUrl;
 };
+
+export const EMPTY_HOUSE_BILLING_INFO = Object.freeze({
+  bankBin: "",
+  bankName: "",
+  bankAccount: "",
+  bankHolder: "",
+  qrCodeUrl: "",
+});
+
+/**
+ * Trích xuất thông tin ngân hàng & QR riêng của một nhà trọ (không dùng chung hay fallback từ tài khoản khác).
+ */
+export const extractHouseBillingInfo = (house) => {
+  if (!house || typeof house !== "object") {
+    return { ...EMPTY_HOUSE_BILLING_INFO };
+  }
+  const rawBankName = String(house.bankName || "").trim();
+  const resolvedBin = resolveBankBin(house.bankBin, rawBankName);
+  const matchedBank = resolvedBin ? VIETQR_BANKS.find((b) => b.bin === resolvedBin) : null;
+  const bankName = rawBankName || (matchedBank ? matchedBank.shortName : "");
+  const bankAccount = String(house.bankAccount || "").replace(/\s+/g, "").trim();
+  const bankHolder = String(house.bankHolder || "").trim().toUpperCase();
+  const qrCodeUrl = String(house.qrCodeUrl || "").trim();
+
+  return {
+    bankBin: resolvedBin,
+    bankName,
+    bankAccount,
+    bankHolder,
+    qrCodeUrl,
+  };
+};
+
+/**
+ * Chuẩn hóa dữ liệu ngân hàng & QR của nhà trọ trước khi lưu lên Firestore.
+ */
+export const normalizeHouseBillingPayload = (billing = {}) => {
+  const rawBin = String(billing.bankBin || "").trim();
+  const rawName = String(billing.bankName || "").trim();
+  const resolvedBin = resolveBankBin(rawBin, rawName);
+  const selectedBank = resolvedBin ? VIETQR_BANKS.find((b) => b.bin === resolvedBin) : null;
+
+  return {
+    bankBin: resolvedBin || "",
+    bankName: selectedBank ? selectedBank.shortName : rawName,
+    bankAccount: String(billing.bankAccount || "").replace(/\s+/g, "").trim(),
+    bankHolder: String(billing.bankHolder || "").trim().toUpperCase(),
+    qrCodeUrl: String(billing.qrCodeUrl || "").trim(),
+  };
+};
+
+/**
+ * Kiểm tra nhà trọ đã cấu hình thông tin nhận tiền / mã QR riêng hay chưa.
+ */
+export const hasHouseBillingInfo = (house) => {
+  const info = extractHouseBillingInfo(house);
+  return Boolean(
+    (info.bankBin && info.bankAccount) ||
+      info.qrCodeUrl ||
+      info.bankName ||
+      info.bankAccount
+  );
+};
+
