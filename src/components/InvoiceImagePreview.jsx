@@ -207,9 +207,7 @@ function InvoiceImagePreview({ bill, houseName, billingInfo }) {
             )}
           </div>
 
-          <div className="text-right text-[11px] text-slate-400 max-w-[120px] leading-relaxed shrink-0">
-            Vui lòng kiểm tra kỹ chỉ số và nội dung khi chuyển khoản.
-          </div>
+
         </div>
       )}
     </div>
