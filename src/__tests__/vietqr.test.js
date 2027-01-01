@@ -59,7 +59,7 @@ describe('VietQR helpers', () => {
         expect(searchVietQrBanks('970422')[0].shortName).toBe('MBBank');
     });
 
-    it('builds a dynamic VietQR URL with amount, note and account name', () => {
+    it('builds a dynamic VietQR SVG URL with amount, note and account name', () => {
         const url = generateVietQrUrl({
             bankBin: '970422',
             bankAccount: '0123 456 789',
@@ -67,7 +67,7 @@ describe('VietQR helpers', () => {
             amount: 3355000,
             addInfo: 'P101 T11/2026',
         });
-        expect(url.startsWith('https://img.vietqr.io/image/970422-0123456789-compact2.png?')).toBe(true);
+        expect(url.startsWith('https://img.vietqr.io/image/970422-0123456789-compact2.svg?')).toBe(true);
         const params = new URL(url).searchParams;
         expect(params.get('amount')).toBe('3355000');
         expect(params.get('addInfo')).toBe('P101 T11/2026');

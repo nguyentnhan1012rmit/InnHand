@@ -1,33 +1,13 @@
 import React, { useRef, useState } from "react";
-import { toBlob } from "html-to-image";
 import { saveAs } from "file-saver";
 import InvoiceImagePreview from "./InvoiceImagePreview";
 import { toast } from "react-toastify";
-
-const waitForNodeAndImages = async (getNode) => {
-  let node = null;
-  for (let i = 0; i < 30; i++) {
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    node = getNode();
-    if (node) break;
-  }
-  if (!node) return null;
-
-  await new Promise((resolve) => requestAnimationFrame(resolve));
-
-  const images = Array.from(node.querySelectorAll("img"));
-  await Promise.all(
-    images.map((img) =>
-      img.complete
-        ? Promise.resolve()
-        : new Promise((resolve) => {
-            img.addEventListener("load", resolve, { once: true });
-            img.addEventListener("error", resolve, { once: true });
-          })
-    )
-  );
-  return node;
-};
+import {
+  captureInvoiceBlob,
+  copyBlobToClipboard,
+  sanitizeInvoiceFilePart,
+  waitForNodeAndImages,
+} from "../utils/invoiceExport";
 
 function ExportInvoiceAsImage({ bill, houseDetails, billingInfo, showLabel = false }) {
   const hiddenRef = useRef(null);
@@ -39,24 +19,14 @@ function ExportInvoiceAsImage({ bill, houseDetails, billingInfo, showLabel = fal
     if (!node) {
       throw new Error("Không tìm thấy vùng tạo ảnh hóa đơn");
     }
-    return toBlob(node, {
-      cacheBust: true,
-      pixelRatio: 3,
-      backgroundColor: "white",
-    });
+    return captureInvoiceBlob(node, { pixelRatio: 3 });
   };
 
   const handleCopy = async () => {
     if (isRendering) return;
 
     try {
-      const blob = await captureBlob();
-      await navigator.clipboard.write([
-        new ClipboardItem({
-          [blob.type]: blob,
-        }),
-      ]);
-
+      await copyBlobToClipboard(() => captureBlob());
       toast.success("Đã sao chép ảnh hóa đơn!");
     } catch (error) {
       console.error("Lỗi khi copy ảnh: ", error);
@@ -71,7 +41,9 @@ function ExportInvoiceAsImage({ bill, houseDetails, billingInfo, showLabel = fal
 
     try {
       const blob = await captureBlob();
-      const fileName = `${houseDetails?.tenNhaTro || "NhaTro"}_Phong${bill.soPhong}.png`.replace(/\s+/g, "_");
+      const safeHouse = sanitizeInvoiceFilePart(houseDetails?.tenNhaTro, "NhaTro");
+      const safeRoom = sanitizeInvoiceFilePart(bill.soPhong, "Phong");
+      const fileName = `${safeHouse}_Phong${safeRoom}.png`;
       saveAs(blob, fileName);
       toast.success("Đã tải ảnh hóa đơn!");
     } catch (error) {

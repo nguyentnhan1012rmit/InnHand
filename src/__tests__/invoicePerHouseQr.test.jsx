@@ -48,7 +48,7 @@ describe("InvoiceImagePreview per-house bank & QR separation", () => {
 
     const { unmount } = render(<InvoiceImagePreview bill={sampleBill} houseName={houseA} />);
     const qrImgA = screen.getByAltText("Mã QR chuyển khoản");
-    expect(qrImgA.getAttribute("src")).toContain("970436-0111222333-compact2.png");
+    expect(qrImgA.getAttribute("src")).toContain("970436-0111222333-compact2.svg");
     expect(qrImgA.getAttribute("src")).toContain("amount=3335000");
     expect(screen.getByText("Vietcombank")).toBeTruthy();
     expect(screen.getByText("0111222333")).toBeTruthy();
@@ -57,7 +57,7 @@ describe("InvoiceImagePreview per-house bank & QR separation", () => {
 
     render(<InvoiceImagePreview bill={sampleBill} houseName={houseB} />);
     const qrImgB = screen.getByAltText("Mã QR chuyển khoản");
-    expect(qrImgB.getAttribute("src")).toContain("970422-0999888777-compact2.png");
+    expect(qrImgB.getAttribute("src")).toContain("970422-0999888777-compact2.svg");
     expect(qrImgB.getAttribute("src")).toContain("amount=3335000");
     expect(screen.getByText("MBBank")).toBeTruthy();
     expect(screen.getByText("0999888777")).toBeTruthy();

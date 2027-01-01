@@ -1,13 +1,18 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { toBlob } from "html-to-image";
 import { saveAs } from "file-saver";
 import { toast } from "react-toastify";
 import InvoiceImagePreview from "./InvoiceImagePreview";
 import { hasHouseBillingInfo } from "../utils/vietqr";
+import {
+  captureInvoiceBlob,
+  copyBlobToClipboard,
+  sanitizeInvoiceFilePart,
+} from "../utils/invoiceExport";
 
 function InvoicePreviewModal({ isOpen, onClose, bill, houseDetails, billingInfo }) {
   const previewRef = useRef();
+  const [isCapturing, setIsCapturing] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -25,40 +30,34 @@ function InvoicePreviewModal({ isOpen, onClose, bill, houseDetails, billingInfo 
   const hasBankInfo = hasHouseBillingInfo(billingInfo || houseDetails);
 
   const handleCopy = async () => {
-    if (!previewRef.current) return;
+    if (!previewRef.current || isCapturing) return;
     try {
-      const blob = await toBlob(previewRef.current, {
-        cacheBust: true,
-        pixelRatio: 3,
-        backgroundColor: "white",
-      });
-      await navigator.clipboard.write([
-        new ClipboardItem({ [blob.type]: blob }),
-      ]);
+      setIsCapturing(true);
+      await copyBlobToClipboard(() => captureInvoiceBlob(previewRef.current, { pixelRatio: 3 }));
       toast.success("Đã sao chép ảnh phiếu thu!");
     } catch (error) {
       console.error("Lỗi copy:", error);
       toast.error("Trình duyệt không hỗ trợ sao chép ảnh này");
+    } finally {
+      setIsCapturing(false);
     }
   };
 
   const handleDownload = async () => {
-    if (!previewRef.current) return;
+    if (!previewRef.current || isCapturing) return;
     try {
-      const blob = await toBlob(previewRef.current, {
-        cacheBust: true,
-        pixelRatio: 3,
-        backgroundColor: "white",
-      });
-      const fileName = `${houseDetails?.tenNhaTro || "Nha"}_Phong${bill.soPhong}.png`.replace(
-        /\s+/g,
-        "_"
-      );
+      setIsCapturing(true);
+      const blob = await captureInvoiceBlob(previewRef.current, { pixelRatio: 3 });
+      const safeHouse = sanitizeInvoiceFilePart(houseDetails?.tenNhaTro, "Nha");
+      const safeRoom = sanitizeInvoiceFilePart(bill.soPhong, "Phong");
+      const fileName = `${safeHouse}_Phong${safeRoom}.png`;
       saveAs(blob, fileName);
       toast.success("Đã tải ảnh phiếu thu!");
     } catch (error) {
       console.error("Lỗi download:", error);
       toast.error("Lỗi khi tải ảnh");
+    } finally {
+      setIsCapturing(false);
     }
   };
 
@@ -84,7 +83,8 @@ function InvoicePreviewModal({ isOpen, onClose, bill, houseDetails, billingInfo 
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+              disabled={isCapturing}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-sm font-semibold disabled:opacity-60 transition-colors cursor-pointer"
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75" />
@@ -95,12 +95,13 @@ function InvoicePreviewModal({ isOpen, onClose, bill, houseDetails, billingInfo 
             <button
               type="button"
               onClick={handleDownload}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 bg-primary-light hover:bg-primary rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+              disabled={isCapturing}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 bg-primary-light hover:bg-primary rounded-xl text-sm font-semibold disabled:opacity-60 transition-colors cursor-pointer"
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
               </svg>
-              <span>Tải PNG</span>
+              <span>{isCapturing ? "Đang tạo..." : "Tải PNG"}</span>
             </button>
 
             <button

@@ -180,7 +180,7 @@ export const generateVietQrUrl = ({
     return "";
   }
 
-  const baseUrl = `https://img.vietqr.io/image/${encodeURIComponent(bin)}-${encodeURIComponent(cleanAccount)}-${template}.png`;
+  const baseUrl = `https://img.vietqr.io/image/${encodeURIComponent(bin)}-${encodeURIComponent(cleanAccount)}-${template}.svg`;
   const params = new URLSearchParams();
 
   const numericAmount = Number(amount);

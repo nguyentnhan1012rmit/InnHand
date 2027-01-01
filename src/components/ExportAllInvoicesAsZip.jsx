@@ -1,9 +1,9 @@
 import React, { useRef, useState } from "react";
-import { toBlob } from "html-to-image";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import InvoiceImagePreview from "./InvoiceImagePreview";
 import { toast } from "react-toastify";
+import { captureInvoiceBlob, sanitizeInvoiceFilePart } from "../utils/invoiceExport";
 
 const BATCH_SIZE = 3;
 
@@ -22,14 +22,22 @@ const waitForBatchRender = async (batchBills, refsMap) => {
   });
 
   await Promise.all(
-    images.map((img) =>
-      img.complete
-        ? Promise.resolve()
-        : new Promise((resolve) => {
-            img.addEventListener("load", resolve, { once: true });
-            img.addEventListener("error", resolve, { once: true });
-          })
-    )
+    images.map((img) => {
+      if (img.complete && img.naturalWidth > 0) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve) => {
+        const timer = setTimeout(resolve, 5000);
+        const done = () => {
+          clearTimeout(timer);
+          img.removeEventListener("load", done);
+          img.removeEventListener("error", done);
+          resolve();
+        };
+        img.addEventListener("load", done, { once: true });
+        img.addEventListener("error", done, { once: true });
+      });
+    })
   );
 };
 
@@ -48,13 +56,16 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam, houses = [] }) {
     }
 
     const zip = new JSZip();
-    const folderName = `HoaDon_${houseName}_${thang}_${nam}`.replace(/\s+/g, "_");
+    const safeArchiveHouse = sanitizeInvoiceFilePart(houseName, "All");
+    const folderName = `HoaDon_${safeArchiveHouse}_${thang}_${nam}`;
     const imgFolder = zip.folder(folderName);
+    const usedFileNames = new Map();
 
     setExportProgress({ current: 0, total: bills.length });
 
     try {
       let completed = 0;
+      let capturedCount = 0;
 
       for (let i = 0; i < bills.length; i += BATCH_SIZE) {
         const chunk = bills.slice(i, i + BATCH_SIZE);
@@ -66,17 +77,23 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam, houses = [] }) {
         for (const bill of chunk) {
           const node = batchRefs.current[bill.id];
           if (node) {
-            const blob = await toBlob(node, {
-              cacheBust: true,
-              pixelRatio: 2,
-              backgroundColor: "white",
-            });
+            const blob = await captureInvoiceBlob(node, { pixelRatio: 2 });
 
             if (blob) {
               const currentHouse = houses.find((h) => h.id === bill.houseId);
-              const currentHouseName = currentHouse ? currentHouse.tenNhaTro : houseName;
-              const filename = `${currentHouseName}_Phong${bill.soPhong}.png`.replace(/\s+/g, "_");
+              const currentHouseName = sanitizeInvoiceFilePart(
+                currentHouse ? currentHouse.tenNhaTro : houseName,
+                "NhaTro"
+              );
+              const safeRoom = sanitizeInvoiceFilePart(bill.soPhong, "Phong");
+              const baseName = `${currentHouseName}_Phong${safeRoom}`;
+              const seenCount = usedFileNames.get(baseName) || 0;
+              usedFileNames.set(baseName, seenCount + 1);
+              const filename =
+                seenCount === 0 ? `${baseName}.png` : `${baseName}_${seenCount + 1}.png`;
+
               imgFolder.file(filename, blob);
+              capturedCount += 1;
             }
           }
 
@@ -88,11 +105,15 @@ function ExportAllInvoicesAsZip({ bills, houseName, thang, nam, houses = [] }) {
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
 
+      if (capturedCount === 0) {
+        throw new Error("Không tạo được ảnh hóa đơn nào trong gói ZIP");
+      }
+
       const content = await zip.generateAsync({ type: "blob" });
       saveAs(content, `${folderName}.zip`);
       toast.success("📦 Đã tải xuống file ZIP!");
     } catch (err) {
-      console.error(err);
+      console.error("Lỗi khi nén ảnh ZIP:", err);
       toast.error("❌ Lỗi khi nén ảnh.");
     } finally {
       setActiveBatch([]);
