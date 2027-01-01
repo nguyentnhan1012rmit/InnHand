@@ -163,32 +163,27 @@ function InvoiceImagePreview({ bill, houseName, billingInfo }) {
       {/* Footer: QR & Thông tin chuyển khoản */}
       {(activeQrUrl || imgError || bankName || bankAccount) && (
         <div className="pt-4 border-t border-dashed border-slate-300 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 min-w-0">
             {(activeQrUrl || imgError) && (
-              <div className="flex flex-col items-center gap-1 shrink-0">
-                <div className="w-28 h-28 border border-slate-200 p-1.5 rounded-lg bg-white flex items-center justify-center overflow-hidden">
-                  {activeQrUrl ? (
-                    <img
-                      src={activeQrUrl}
-                      alt="Mã QR chuyển khoản"
-                      crossOrigin={isUsingDynamic ? "anonymous" : undefined}
-                      className="w-full h-full object-contain"
-                      onError={() => setFailedUrls((prev) => ({ ...prev, [activeQrUrl]: true }))}
-                    />
-                  ) : (
-                    <span className="text-[10px] text-red-500 font-semibold text-center px-1">
-                      Không tải được QR
-                    </span>
-                  )}
-                </div>
-                <span className="text-[10px] text-slate-500 font-semibold">
-                  {isUsingDynamic ? "Quét VietQR tự điền tiền" : "Quét mã thanh toán"}
-                </span>
+              <div className="w-40 h-40 border border-slate-200 p-1.5 rounded-xl bg-white flex items-center justify-center overflow-hidden shrink-0">
+                {activeQrUrl ? (
+                  <img
+                    src={activeQrUrl}
+                    alt="Mã QR chuyển khoản"
+                    crossOrigin={isUsingDynamic ? "anonymous" : undefined}
+                    className="w-full h-full object-contain"
+                    onError={() => setFailedUrls((prev) => ({ ...prev, [activeQrUrl]: true }))}
+                  />
+                ) : (
+                  <span className="text-[11px] text-red-500 font-semibold text-center px-2">
+                    Không tải được QR
+                  </span>
+                )}
               </div>
             )}
 
             {(bankName || bankAccount) && (
-              <div className="text-xs text-slate-600 space-y-1">
+              <div className="text-xs text-slate-600 space-y-1.5 min-w-0">
                 <p className="font-bold text-slate-800 text-sm">Thông tin chuyển khoản</p>
                 {bankName && (
                   <p>
@@ -212,7 +207,7 @@ function InvoiceImagePreview({ bill, houseName, billingInfo }) {
             )}
           </div>
 
-          <div className="text-right text-[11px] text-slate-400 max-w-[140px] leading-relaxed">
+          <div className="text-right text-[11px] text-slate-400 max-w-[120px] leading-relaxed shrink-0">
             Vui lòng kiểm tra kỹ chỉ số và nội dung khi chuyển khoản.
           </div>
         </div>

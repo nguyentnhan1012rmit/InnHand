@@ -89,6 +89,7 @@ describe("InvoiceImagePreview per-house bank & QR separation", () => {
     render(<InvoiceImagePreview bill={sampleBill} houseName={staticQrHouse} />);
     const qrImg = screen.getByAltText("Mã QR chuyển khoản");
     expect(qrImg.getAttribute("src")).toBe("data:image/jpeg;base64,houseDStaticQr");
-    expect(screen.getByText("Quét mã thanh toán")).toBeTruthy();
+    expect(screen.queryByText("Quét VietQR tự điền tiền")).toBeNull();
+    expect(screen.queryByText("Quét mã thanh toán")).toBeNull();
   });
 });
